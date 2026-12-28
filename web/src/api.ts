@@ -17,6 +17,10 @@ export type Job = {
   pagesSkipped: number
 }
 
+export type JobListItem = Pick<Job, 'jobId' | 'url' | 'status' | 'createdAt' | 'startedAt' | 'completedAt'>
+
+export type JobList = { items: JobListItem[]; page: number; pageSize: number; totalCount: number }
+
 export type PageNode = {
   url: string
   depth: number
@@ -40,6 +44,10 @@ export function isFinished(job: Job) {
 
 export function getJob(jobId: string): Promise<Job> {
   return request(`/api/jobs/${encodeURIComponent(jobId)}`)
+}
+
+export function listJobs(page: number, pageSize: number): Promise<JobList> {
+  return request(`/api/jobs?page=${page}&pageSize=${pageSize}`)
 }
 
 export function getTree(jobId: string): Promise<JobTree> {

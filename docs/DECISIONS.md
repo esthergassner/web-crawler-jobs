@@ -2,13 +2,46 @@
 
 One short entry per significant choice, added when it is made.
 
-<!-- Copy this block for each entry:
+## How we read the unclear parts of the assignment
 
-## Title
+- **Depth:** the starting page is depth 0, so the default of 2 means the starting page plus two levels of links.
+- **Repeated links:** a page linking to the same normalized URL several times counts as one outgoing link. This keeps the ratio consistent with the stored edges, which are unique.
+- **Tree:** a page can be linked from many pages but appears once in the tree, under the page where it was first found. All the other links are still stored as edges.
+- **Page limit:** a worker setting (default 200), not part of the create request, because the assignment's request has only a URL and a depth.
+- **Failed pages:** one broken page does not fail the job. If the starting page can't be crawled, the job fails.
+- **Trailing slash:** `/about` and `/about/` are treated as different pages, because a server may treat them differently.
+- **Very long links:** links over 2,000 characters are ignored, because the database can't index text of unlimited length.
 
-- **Choice:**
-- **Why:**
-- **Alternatives considered:**
-- **Trade-offs:**
+## One message per crawl job
 
--->
+- **Choice:** one RabbitMQ message means "crawl this job". One worker handles the whole job and saves page by page.
+- **Why:** it is easy to know when a job is finished and to enforce the page limit. After a crash, the repeated message continues from the saved pages.
+- **Alternatives considered:** one message per page. It lets workers share a job, but needs a shared counter to detect the end, protection for the page limit, and handling for follow-up messages lost in a crash.
+- **Trade-offs:** a single job can't be split between workers. Many jobs can still run at once by adding workers.
+- **Would change if:** jobs grew to many thousands of pages.
+
+## RabbitMQ
+
+- **Choice:** RabbitMQ rather than Kafka.
+- **Why:** this is a work queue, and RabbitMQ has per-message confirmation and dead-lettering built in.
+- **Trade-offs:** old messages can't be replayed. We don't need that, because the database is the source of truth.
+- **Would change if:** several systems needed to read a history of crawl events.
+
+## PostgreSQL
+
+- **Choice:** PostgreSQL rather than SQL Server.
+- **Why:** it is a smaller download for a reviewer and runs natively on both Intel and Apple Silicon machines.
+- **Trade-offs:** none that matter here. EF Core hides most of the differences.
+- **Would change if:** the company already ran SQL Server.
+
+## Only the starting site is crawled
+
+- **Choice:** links to other sites are saved and counted in the ratio, but not visited.
+- **Why:** the page limit is spent on the site the user asked about.
+- **Alternatives considered:** following every link. External pages would mostly have ratios near 0 and could use up the limit.
+
+## `www.example.com` and `example.com` are the same site
+
+- **Choice:** a leading `www.` is ignored when deciding whether a link is internal. Other subdomains are external.
+- **Why:** many sites redirect between the two. Comparing hosts exactly could end the crawl after one page.
+- **Trade-offs:** a small departure from the assignment, which defines the starting domain as the host of the URL.

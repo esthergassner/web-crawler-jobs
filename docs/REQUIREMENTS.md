@@ -1,26 +1,96 @@
 # Requirements
 
-Fill in from the assignment PDF before writing code. Tick an item only after seeing it work.
+Our own-words checklist of the assignment. Tick an item only after seeing it work.
 
-- PDF received at:
-- Submission due at:
+- Assessment received at: 2026-12-28 09:38 (US Eastern)
+- Submission due at: 14:08; aim for 13:53
 
 ## Required
 
-- [ ]
+### Services
+
+- [ ] R1. Crawl API and Crawl Worker run as separate processes
+- [ ] R2. The API creates jobs and serves status, results and history
+- [ ] R3. The worker fetches pages, extracts links, calculates metrics and updates job progress and state
+- [ ] R4. The two communicate through RabbitMQ or Kafka
+- [ ] R5. Jobs, pages and edges (parent to child) are stored in a SQL database
+
+### Job lifecycle and API
+
+- [ ] R6. A job has a GUID id, input URL, status, created/started/completed times and an optional failure reason
+- [ ] R7. Statuses: Pending, Running, Completed, Failed, Canceled
+- [ ] R8. Create a job from `{ url, maxDepth? }`, returning `{ jobId }`; depth defaults to 2
+- [ ] R9. Read a job's status and summary
+- [ ] R10. Read the result as a tree
+- [ ] R11. List jobs in pages, newest first
+
+### Crawling
+
+- [ ] R12. Only HTML pages are crawled
+- [ ] R13. Each page records its absolute URL, outgoing links and Domain Link Ratio
+- [ ] R14. Relative links are resolved
+- [ ] R15. Fragments are ignored when normalizing URLs
+- [ ] R16. A normalized URL is processed only once per job
+- [ ] R17. There is a page limit per job, with a sensible default
+- [ ] R18. HTTP requests have timeouts and retries
+
+### Domain Link Ratio
+
+- [ ] R19. Ratio = links staying on the starting URL's host / all outgoing links
+- [ ] R20. `mailto:`, `tel:` and other non-HTTP(S) links are not counted
+- [ ] R21. A page with no outgoing links has a ratio of 0
+
+### Messaging
+
+- [ ] R22. Delivering the same message twice creates no duplicate pages or edges
+- [ ] R23. Transient failures are retried
+- [ ] R24. Poison messages go to a dead-letter queue
+
+### React UI
+
+- [ ] R25. Start Crawl: URL, optional depth; submitting opens Job Details
+- [ ] R26. Job Details: id, status, timestamps, and progress that updates until the job ends
+- [ ] R27. Job Details: tree with each page's ratio once completed
+- [ ] R28. History: previous jobs with status and times; clicking one opens it
+- [ ] R29. Clear loading and error states
+
+### Quality
+
+- [x] R30. Unit tests for URL normalization (including relative links and fragments)
+- [x] R31. Unit tests for the ratio calculation
+- [ ] R32. An integration-style test using local HTML files (recommended)
+- [ ] R33. Structured logs that include the job id
+- [ ] R34. Health endpoints on the API and the worker
+- [ ] R35. API, domain and infrastructure code are kept apart
+
+### Delivery
+
+- [ ] R36. `docker-compose.yml` runs the API, worker, database and broker
+- [ ] R37. README: how to run locally
+- [ ] R38. README: main architecture choices, assumptions, trade-offs and known limitations
+- [ ] R39. README: message schema, idempotency, retry policy (what counts as transient) and dead-letter handling
+- [ ] R40. README: what was built first, what was cut and what comes next, with reasons
 
 ## Technical constraints (languages, frameworks, tools)
 
-- [ ]
+- [ ] T1. .NET 8 and ASP.NET Core REST API
+- [ ] T2. React
+- [ ] T3. RabbitMQ or Kafka
+- [ ] T4. Any SQL database, with thought given to performance
 
 ## Optional / bonus
 
-- [ ]
+- [ ] O1. Cancel a job
+- [ ] O2. GitHub Actions: build and test
+- [ ] O3. Live updates instead of polling (stretch)
 
 ## Submission rules
 
-- [ ]
+- [ ] S1. Send a link to the repo (or a ZIP) before the deadline
+- [ ] S2. It runs on the reviewer's own machine
+- [ ] S3. Send a summary: what was built, choices made, trade-offs and priorities
+- [ ] S4. Reply with interview availability for next week
 
 ## Open questions and assumptions
 
--
+None open. How unclear parts were read is logged in [DECISIONS.md](DECISIONS.md).

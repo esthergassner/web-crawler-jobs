@@ -42,21 +42,22 @@ public class CrawlStore(CrawlerDbContext db) : ICrawlStore
         return updatedRows == 1;
     }
 
-    public async Task SavePageAsync(CrawledPage page, CancellationToken cancellationToken)
+    public async Task<CrawledPage> SavePageAsync(CrawledPage page, CancellationToken cancellationToken)
     {
         db.Pages.Add(page);
         try
         {
             // The page and its links are saved together or not at all.
             await db.SaveChangesAsync(cancellationToken);
+            return page;
         }
         catch (DbUpdateException error) when (IsDuplicate(error))
         {
-            // Another worker has saved this page for the same job, so use that one.
-            page.Id = await db.Pages
-                .Where(saved => saved.JobId == page.JobId && saved.Url == page.Url)
-                .Select(saved => saved.Id)
-                .SingleAsync(cancellationToken);
+            // The other worker may have got a different result, so continue from what was saved.
+            return await db.Pages
+                .AsNoTracking()
+                .Include(saved => saved.Edges.OrderBy(edge => edge.Position))
+                .SingleAsync(saved => saved.JobId == page.JobId && saved.Url == page.Url, cancellationToken);
         }
         finally
         {

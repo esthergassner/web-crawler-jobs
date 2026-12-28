@@ -108,6 +108,28 @@ public class CrawlJobRunnerTests(DatabaseFixture database) : IClassFixture<Datab
     }
 
     [Fact]
+    public async Task A_page_already_saved_with_another_result_is_not_mixed_with_the_new_one()
+    {
+        // As if a worker saved a failed starting page and crashed, and the site has since recovered.
+        var jobId = await AddJobAsync(JobStatus.Running);
+        await using (var db = database.CreateContext())
+        {
+            db.Pages.Add(new CrawledPage
+            {
+                JobId = jobId, Url = Home, Status = PageStatus.Failed, StatusReason = "It was down.",
+            });
+            await db.SaveChangesAsync();
+        }
+
+        await RunAsync(jobId);
+
+        var job = await GetJobAsync(jobId);
+        Assert.Equal(JobStatus.Failed, job.Status);
+        Assert.Contains("It was down.", job.FailureReason);
+        Assert.Equal(1, await CountPagesAsync(jobId));
+    }
+
+    [Fact]
     public async Task A_crawl_that_takes_too_long_fails()
     {
         var jobId = await AddJobAsync(JobStatus.Pending);

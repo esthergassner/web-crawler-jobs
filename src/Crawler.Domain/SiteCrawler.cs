@@ -27,7 +27,7 @@ public class SiteCrawler(IPageFetcher fetcher, ICrawlStore store)
 
             var page = await VisitAsync(next, startUrl, visited, cancellationToken);
             page.JobId = job.Id;
-            await store.SavePageAsync(page, cancellationToken);
+            page = await store.SavePageAsync(page, cancellationToken);
             pageCount++;
 
             var isStartingPage = next.ParentPageId is null;

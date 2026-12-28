@@ -182,11 +182,11 @@ public class SiteCrawlerTests : IPageFetcher, ICrawlStore
         return Task.FromResult(_site.GetValueOrDefault(url.AbsoluteUri, notFound));
     }
 
-    Task ICrawlStore.SavePageAsync(CrawledPage page, CancellationToken cancellationToken)
+    Task<CrawledPage> ICrawlStore.SavePageAsync(CrawledPage page, CancellationToken cancellationToken)
     {
         _saved.Add(page);
         page.Id = _saved.Count;
-        return Task.CompletedTask;
+        return Task.FromResult(page);
     }
 
     private Task<string?> CrawlAsync(int maxDepth = 2, int maxPages = 200)

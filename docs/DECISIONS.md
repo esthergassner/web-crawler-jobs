@@ -56,7 +56,7 @@ One short entry per significant choice, added when it is made.
 
 ## Database tables
 
-- **Choice:** three tables. Jobs; Pages (one row per visited address); Edges (one row per link on a page). Each page points to the page where it was first found, and that forms the tree.
+- **Choice:** three main tables. Jobs; Pages (one row per visited address); Edges (one row per link on a page). Each page points to the page where it was first found, and that forms the tree. A small fourth table holds messages waiting to be sent (see "Saving a job and queuing its message").
 - **Why:** the tree can be read with one query on Pages, without touching the much larger Edges table. Edges still keep every parent-to-child link.
 - **Duplicates:** the database blocks them with a unique index on job + address, and a key on page + link address. This holds even if two workers process the same message at once.
 - **Link counts and ratio are stored on the page** rather than recalculated from Edges on every read. They can't go out of date, because a page is written once.
@@ -131,7 +131,7 @@ One short entry per significant choice, added when it is made.
 ## Health checks and logs
 
 - **Health:** `/health` on the API checks the database and RabbitMQ. On a worker it checks the database and that the worker is really listening, because it can be connected to RabbitMQ and still receive nothing.
-- **Logs:** .NET's built-in JSON format, one object per line. While a worker runs a job, every line includes the job id and message id. The API logs the same job id, so one search follows a job through both services.
+- **Logs:** .NET's built-in JSON format, one object per line. While a worker runs a job, every line includes the job id and message id. The API logs the same ids when it creates and queues a job, so one search follows a job through both services. Failed jobs are logged as warnings.
 - **Why not Serilog or OpenTelemetry:** the built-in logger already does what is required.
 - **Would change if:** there were more services, or a central place to send logs and traces to.
 

@@ -37,16 +37,20 @@ public class CrawlJobRunner(
             return RunResult.Finished;
         }
 
-        logger.LogInformation("Started job {JobId} for {Url}", jobId, job.Url);
+        logger.LogInformation("Started job {JobId} for {Url}, attempt {Attempt}", jobId, job.Url, job.Attempts + 1);
         var result = await CrawlWithTimeLimitAsync(job, stopping);
 
-        if (await store.TryFinishJobAsync(jobId, result, stopping))
+        if (!await store.TryFinishJobAsync(jobId, result, stopping))
         {
-            logger.LogInformation("Finished job {JobId}. Failure reason: {FailureReason}", jobId, result.FailureReason ?? "none");
+            logger.LogInformation("Job {JobId} was canceled or finished elsewhere, so its status was kept", jobId);
+        }
+        else if (result.FailureReason is null)
+        {
+            logger.LogInformation("Completed job {JobId}", jobId);
         }
         else
         {
-            logger.LogInformation("Job {JobId} was canceled or finished elsewhere, so its status was kept", jobId);
+            logger.LogWarning("Job {JobId} failed: {FailureReason}", jobId, result.FailureReason);
         }
 
         return RunResult.Finished;

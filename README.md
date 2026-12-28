@@ -171,6 +171,10 @@ A status such as 404 is not retried, because it won't change. One broken page do
 - **`robots.txt` is ignored,** and a site gets up to 5 requests at once.
 - **A very slow site can run out of time.** A page that never answers takes about 33 seconds, and a job is marked Failed after 20 minutes. The pages found until then are still shown.
 - **Pages with tens of thousands of links are slow to save.** 200 pages with 1,000 links each took 14 seconds in a test.
+- **After canceling,** the page being downloaded can still be saved. The open screen shows it only after a reload.
+- **Links longer than 2,000 characters are left out,** also from the ratio.
+- **Whole web addresses are saved and logged,** including any private codes in them, such as `?token=…`. User names and passwords are removed.
+- **Docker's log files have no size limit.**
 - **Restarting a worker during a crawl** uses up one of the job's 5 attempts.
 - **Some pages are seen differently than in a browser:** links added by JavaScript are missed, redirects made by HTML or JavaScript aren't followed, and an older text encoding is recognized only if the server names it, not the page. Links with non-English letters on such pages can come out wrong.
 - **A site that sets a cookie and redirects to the same page** fails with "It redirects to a page that was already visited", because the crawler doesn't keep cookies.

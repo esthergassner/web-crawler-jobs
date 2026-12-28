@@ -61,7 +61,13 @@ public class JobService(CrawlerDbContext db, ILogger<JobService> logger)
             .ExecuteUpdateAsync(job => job
                 .SetProperty(j => j.Status, JobStatus.Canceled)
                 .SetProperty(j => j.CompletedAt, DateTimeOffset.UtcNow), cancellationToken);
-        return updatedRows == 1;
+        if (updatedRows == 0)
+        {
+            return false;
+        }
+
+        logger.LogInformation("Canceled job {JobId}", jobId);
+        return true;
     }
 
     public async Task<JobTree?> GetTreeAsync(Guid jobId, CancellationToken cancellationToken)

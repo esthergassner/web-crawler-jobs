@@ -43,6 +43,13 @@ public class CrawlStore(CrawlerDbContext db) : ICrawlStore
         return updatedRows == 1;
     }
 
+    public async Task<IReadOnlyList<CrawledPage>> LoadPagesAsync(Guid jobId, CancellationToken cancellationToken)
+    {
+        return await PagesWithInternalLinks()
+            .Where(page => page.JobId == jobId)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<CrawledPage> SavePageAsync(CrawledPage page, CancellationToken cancellationToken)
     {
         db.Pages.Add(page);
@@ -55,9 +62,7 @@ public class CrawlStore(CrawlerDbContext db) : ICrawlStore
         catch (DbUpdateException error) when (IsDuplicate(error))
         {
             // The other worker may have got a different result, so continue from what was saved.
-            return await db.Pages
-                .AsNoTracking()
-                .Include(saved => saved.Edges.OrderBy(edge => edge.Position))
+            return await PagesWithInternalLinks()
                 .SingleAsync(saved => saved.JobId == page.JobId && saved.Url == page.Url, cancellationToken);
         }
         finally
@@ -65,6 +70,13 @@ public class CrawlStore(CrawlerDbContext db) : ICrawlStore
             // Otherwise EF Core would keep every page and link of the job in memory.
             db.ChangeTracker.Clear();
         }
+    }
+
+    private IQueryable<CrawledPage> PagesWithInternalLinks()
+    {
+        return db.Pages
+            .AsNoTracking()
+            .Include(page => page.Edges.Where(edge => edge.IsInternal).OrderBy(edge => edge.Position));
     }
 
     private static bool IsDuplicate(DbUpdateException error)

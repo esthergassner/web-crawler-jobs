@@ -121,3 +121,10 @@ One short entry per significant choice, added when it is made.
 - **Attempts are counted in the database, when a job starts:** a crash can't report itself, so counting failures afterwards would miss it. RabbitMQ's own delivery limit was the alternative, but the job would have stayed Running.
 - **When the database is down,** attempts can't be counted, so the message keeps being retried until it is back. Tested with a one-minute outage during a crawl.
 - **Trade-offs:** restarting the workers or RabbitMQ during a crawl also uses up an attempt.
+
+## Resuming an interrupted job
+
+- **Choice:** a repeated job follows the same path from the start, but reads saved pages from the database instead of downloading them. Only the missing pages are downloaded.
+- **Why:** there is no separate "where was I" record to keep correct. The saved pages are the record.
+- **Tested** by interrupting a small crawl at every possible point and comparing each result with an uninterrupted crawl.
+- **Trade-offs:** pages that failed before the interruption aren't tried again.

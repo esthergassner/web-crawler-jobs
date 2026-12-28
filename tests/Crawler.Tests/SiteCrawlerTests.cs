@@ -10,6 +10,7 @@ public class SiteCrawlerTests : IPageFetcher, ICrawlStore
     private readonly Dictionary<string, FetchResult> _site = [];
     private readonly List<string> _requests = [];
     private readonly List<CrawledPage> _saved = [];
+    private int _failAfterRequests = int.MaxValue;
 
     [Fact]
     public async Task Visits_pages_level_by_level()
@@ -175,8 +176,55 @@ public class SiteCrawlerTests : IPageFetcher, ICrawlStore
         Assert.Contains("too many times", Saved("/r0").StatusReason);
     }
 
+    [Fact]
+    public async Task An_interrupted_crawl_resumes_to_the_same_result_wherever_it_stopped()
+    {
+        AddPage("/", "/a", "/old", "/file", "/broken", "/b");
+        AddPage("/a", "/", "/a1", "/new", "/old");
+        AddRedirect("/old", Site + "/moved");
+        AddRedirect("/moved", Site + "/new");
+        AddPage("/new", "/n1", "/a");
+        _site[Site + "/file"] = new FetchResult(FetchOutcome.NotHtml);
+        AddPage("/b", "/b1", "/n1", "/b2");
+        AddPage("/a1");
+        AddPage("/n1");
+        AddPage("/b1");
+        AddPage("/b2");
+
+        await CrawlAsync(maxPages: 9);
+        var expectedPages = Describe(_saved);
+        var expectedRequests = _requests.Count;
+        Assert.Equal(9, expectedPages.Count);
+
+        for (var stopAfter = 0; stopAfter < expectedRequests; stopAfter++)
+        {
+            _saved.Clear();
+            _requests.Clear();
+            _failAfterRequests = stopAfter;
+            await Assert.ThrowsAsync<InvalidOperationException>(() => CrawlAsync(maxPages: 9));
+            var savedBeforeStopping = _saved.Select(page => page.Url).ToList();
+
+            _requests.Clear();
+            _failAfterRequests = int.MaxValue;
+            Assert.Null(await CrawlAsync(maxPages: 9));
+
+            Assert.Equal(expectedPages, Describe(_saved));
+            Assert.Empty(_requests.Intersect(savedBeforeStopping));
+        }
+    }
+
+    Task<IReadOnlyList<CrawledPage>> ICrawlStore.LoadPagesAsync(Guid jobId, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<IReadOnlyList<CrawledPage>>(_saved.ToList());
+    }
+
     Task<FetchResult> IPageFetcher.FetchAsync(Uri url, CancellationToken cancellationToken)
     {
+        if (_requests.Count >= _failAfterRequests)
+        {
+            throw new InvalidOperationException("The worker stopped here.");
+        }
+
         _requests.Add(url.AbsoluteUri);
         var notFound = new FetchResult(FetchOutcome.Failed, Error: "Status 404.");
         return Task.FromResult(_site.GetValueOrDefault(url.AbsoluteUri, notFound));
@@ -205,6 +253,11 @@ public class SiteCrawlerTests : IPageFetcher, ICrawlStore
     private static FetchResult Html(params string[] links)
     {
         return new FetchResult(FetchOutcome.Html, string.Concat(links.Select(link => $"<a href='{link}'>link</a>")));
+    }
+
+    private static List<string> Describe(IEnumerable<CrawledPage> pages)
+    {
+        return pages.Select(page => $"{page.Id} {page.Url} {page.Depth} {page.ParentPageId} {page.Status}").ToList();
     }
 
     private IEnumerable<string> Requests() => _requests.Select(url => url.Replace(Site, ""));

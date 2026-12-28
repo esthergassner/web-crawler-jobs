@@ -2,6 +2,8 @@ namespace Crawler.Domain;
 
 /// <summary>
 /// Crawls one site level by level: the starting page, then the pages it links to, then theirs.
+/// If an earlier attempt was interrupted, it follows the same path again, but uses the pages
+/// that were already saved instead of downloading them.
 /// </summary>
 public class SiteCrawler(IPageFetcher fetcher, ICrawlStore store)
 {
@@ -13,6 +15,7 @@ public class SiteCrawler(IPageFetcher fetcher, ICrawlStore store)
     public async Task<string?> CrawlAsync(CrawlJob job, int maxPages, CancellationToken cancellationToken)
     {
         var startUrl = new Uri(job.Url);
+        var savedPages = (await store.LoadPagesAsync(job.Id, cancellationToken)).ToDictionary(page => page.Url);
         var visited = new HashSet<string>();
         var toVisit = new Queue<PageToVisit>();
         toVisit.Enqueue(new PageToVisit(job.Url, Depth: 0, ParentPageId: null));
@@ -25,10 +28,18 @@ public class SiteCrawler(IPageFetcher fetcher, ICrawlStore store)
                 continue;
             }
 
-            var page = await VisitAsync(next, startUrl, visited, cancellationToken);
-            page.JobId = job.Id;
-            page = await store.SavePageAsync(page, cancellationToken);
+            if (!savedPages.TryGetValue(next.Url, out var page))
+            {
+                page = await VisitAsync(next, startUrl, visited, cancellationToken);
+                page.JobId = job.Id;
+                page = await store.SavePageAsync(page, cancellationToken);
+            }
+
             pageCount++;
+            if (page.RedirectedToUrl is not null)
+            {
+                visited.Add(page.RedirectedToUrl);
+            }
 
             var isStartingPage = next.ParentPageId is null;
             if (isStartingPage && page.Status != PageStatus.Crawled)

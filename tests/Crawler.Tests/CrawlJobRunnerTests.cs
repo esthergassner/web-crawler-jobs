@@ -18,6 +18,7 @@ public class CrawlJobRunnerTests(DatabaseFixture database) : IClassFixture<Datab
         [Home + "b"] = "",
     };
 
+    private readonly List<string> _requests = [];
     private Func<CancellationToken, Task> _beforeFetch = _ => Task.CompletedTask;
 
     [Fact]
@@ -109,6 +110,23 @@ public class CrawlJobRunnerTests(DatabaseFixture database) : IClassFixture<Datab
     }
 
     [Fact]
+    public async Task An_interrupted_job_continues_without_downloading_saved_pages_again()
+    {
+        var jobId = await AddJobAsync(JobStatus.Pending);
+        _beforeFetch = _ => _requests.Count == 3 ? throw new InvalidOperationException("Stopped.") : Task.CompletedTask;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => RunAsync(jobId));
+        Assert.Equal(2, await CountPagesAsync(jobId));
+
+        _requests.Clear();
+        _beforeFetch = _ => Task.CompletedTask;
+        await RunAsync(jobId);
+
+        Assert.Equal([Home + "b"], _requests);
+        Assert.Equal(3, await CountPagesAsync(jobId));
+        Assert.Equal(JobStatus.Completed, (await GetJobAsync(jobId)).Status);
+    }
+
+    [Fact]
     public async Task A_page_already_saved_with_another_result_is_not_mixed_with_the_new_one()
     {
         // As if a worker saved a failed starting page and crashed, and the site has since recovered.
@@ -179,6 +197,11 @@ public class CrawlJobRunnerTests(DatabaseFixture database) : IClassFixture<Datab
 
     async Task<FetchResult> IPageFetcher.FetchAsync(Uri url, CancellationToken cancellationToken)
     {
+        lock (_requests)
+        {
+            _requests.Add(url.AbsoluteUri);
+        }
+
         await _beforeFetch(cancellationToken);
         return _pages.TryGetValue(url.AbsoluteUri, out var html)
             ? new FetchResult(FetchOutcome.Html, html)

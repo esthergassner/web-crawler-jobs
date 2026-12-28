@@ -70,7 +70,7 @@ One short entry per significant choice, added when it is made.
 - **Alternatives considered:** an outbox table, where the message is saved in the same transaction as the job and sent later by a background task.
 - **No confirmation doesn't prove the message was lost:** it may still arrive late. The worker ignores messages for jobs that have already finished, so a late one does no harm.
 - **Trade-offs:** if the API crashes between the two steps, or the database also fails before the job can be marked Failed, the job stays Pending and never runs.
-- **Would change if:** losing a job was unacceptable. The outbox is an optional step at the end.
+- **Would change if:** losing a job was unacceptable. We would then add the outbox.
 
 ## API limits
 
@@ -87,7 +87,7 @@ One short entry per significant choice, added when it is made.
 
 ## Crawl order and redirects
 
-- **Order:** pages are visited level by level (breadth-first), one at a time. When the page limit is reached, the pages closest to the start have been crawled, and each page is found by the shortest route.
+- **Order:** pages are visited level by level (breadth-first) and handled one at a time. When the page limit is reached, the pages closest to the start have been crawled, and each page is found by the shortest route.
 - **Redirects:** the downloader only reports a redirect, and the crawler decides whether to follow it. This keeps us off other sites and avoids downloading the same page twice. At most 10 in a row are followed.
 - **Why not use .NET's automatic redirects:** they would download a page on another site before we could stop them, and they won't go from `https` to `http`.
 - **Reasons are saved:** each failed or skipped page stores why, so a failed job can explain itself.

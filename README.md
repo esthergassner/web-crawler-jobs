@@ -37,7 +37,7 @@ Good sites to try are `https://books.toscrape.com` and `https://quotes.toscrape.
 - **A port is already in use:** change it in `.env`.
 - **Crawling a site on your own computer or network:** this is blocked by default. Set `ALLOW_PRIVATE_ADDRESSES=true` in `.env` and run `docker compose up -d`. Use `http://host.docker.internal:<port>` for your own computer, because `localhost` means the container itself.
 - **More workers:** `docker compose up -d --scale worker=4`.
-- **Settings:** passwords are in `.env`. The services read their connection strings from the environment variables `ConnectionStrings__Database` and `ConnectionStrings__RabbitMq`, set in `docker-compose.yml`. The page limit, time limit and number of attempts are in `src/Crawler.Worker/appsettings.json`. If you change a password after the first start, run `docker compose down -v` first, because the database and RabbitMQ keep the old one.
+- **Settings:** passwords are in `.env`. The services read their connection strings from the environment variables `ConnectionStrings__Database` and `ConnectionStrings__RabbitMq`, set in `docker-compose.yml`. The page limit, time limit and number of attempts are in `src/Crawler.Worker/appsettings.json`; after changing them, run `docker compose up --build` again. If you change a password after the first start, run `docker compose down -v` first, because the database and RabbitMQ keep the old one.
 
 ## How to test
 
@@ -47,7 +47,7 @@ You need the .NET 8 SDK, and Docker has to be running: some tests start a real P
 dotnet test
 ```
 
-GitHub Actions runs all tests and builds the UI on every push.
+GitHub Actions runs all tests and builds the UI on every push to `main` and every pull request.
 
 There are fast tests of the rules (URL normalization, link extraction, the ratio, crawl order, redirects), and integration tests. The main integration test starts the real API and worker, crawls the small website in `tests/Crawler.Tests/Site`, and compares the whole tree and every ratio with the expected result.
 
@@ -83,7 +83,7 @@ The API and workers share only the queue and the database, so either can restart
 |---|---|
 | `POST /api/jobs` with `{ "url": "https://example.com", "maxDepth": 2 }` | `202` and `{ "jobId": "…" }`. `maxDepth` is optional, 0 to 5 |
 | `GET /api/jobs/{id}` | Status, times, failure reason and page counts |
-| `POST /api/jobs/{id}/cancel` | `204`, or `409` if the job has already finished |
+| `POST /api/jobs/{id}/cancel` | `204`, `409` if the job has already finished, or `404` if it doesn't exist |
 | `GET /api/jobs/{id}/tree` | The pages as a tree |
 | `GET /api/jobs?page=1&pageSize=20` | History, newest first |
 

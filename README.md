@@ -92,7 +92,7 @@ The full list, with alternatives and trade-offs, is in [docs/DECISIONS.md](docs/
 - **RabbitMQ, not Kafka.** This is a work queue. RabbitMQ confirms each message and has dead-lettering built in.
 - **PostgreSQL.** A small download that runs natively on Intel and Apple Silicon computers.
 - **Private and local network addresses are blocked.** Otherwise anyone could use the crawler to reach internal services, such as the database (server-side request forgery, SSRF). The check is made on the IP address at the moment of connecting, because any website name can lead to a private address.
-- **Crawling level by level.** If the page limit cuts a crawl short, the pages nearest the start are the ones that were crawled.
+- **Crawling level by level.** If the page limit cuts a crawl short, the pages nearest the start are the ones that were crawled. Up to 5 pages are downloaded at once, but they are always saved in the same order, so results don't depend on timing.
 
 ### Database
 
@@ -162,7 +162,8 @@ A status such as 404 is not retried, because it won't change. One broken page do
 - **There is no sign-in or limit on how many jobs someone can create.** Don't put it on a public server like this.
 - **If the API crashes between saving a job and queuing it,** the job stays Pending.
 - **There is no way to cancel a job.**
-- **Pages are downloaded one at a time.** 200 pages took about 10 seconds on a fast site, and over a minute on a slow one.
+- **Crawl speed depends on the website.** 200 pages took about 3 seconds on a fast site, and up to 83 seconds on a slow one.
+- **`robots.txt` is ignored,** and a site gets up to 5 requests at once.
 - **A very slow site can run out of time.** A page that never answers takes about 33 seconds, and a job is marked Failed after 20 minutes. The pages found until then are still shown.
 - **Pages with tens of thousands of links are slow to save.** 200 pages with 1,000 links each took 14 seconds in a test.
 - **Restarting a worker during a crawl** uses up one of the job's 5 attempts.

@@ -91,7 +91,6 @@ One short entry per significant choice, added when it is made.
 - **Redirects:** the downloader only reports a redirect, and the crawler decides whether to follow it. This keeps us off other sites and avoids downloading the same page twice. At most 10 in a row are followed.
 - **Why not use .NET's automatic redirects:** they would download a page on another site before we could stop them, and they won't go from `https` to `http`.
 - **Reasons are saved:** each failed or skipped page stores why, so a failed job can explain itself.
-- **Trade-offs:** crawling one page at a time is slower than several at once, but simpler and gentler on the site.
 
 ## Changing a job's status
 
@@ -110,7 +109,6 @@ One short entry per significant choice, added when it is made.
 ## Running with Docker Compose
 
 - **Two workers by default:** each runs one job at a time, so a second user doesn't have to wait. More can be added with one number.
-- **Pages are crawled one at a time:** 200 pages of a fast site took about 10 seconds, but a slow news site took 66 to 101 seconds, most of it waiting for the site. Downloading the next few pages ahead would help without changing the order.
 - **Each worker is limited to 1 GB of memory:** a small page built to be hostile made the HTML parser use 4 GB. The limit protects the rest of the computer.
 - **Passwords come from a `.env` file that isn't committed.** The database can't be reached from outside Docker, and the other ports only from the same computer.
 - **Seen on a real site:** one test site redirects some `https` pages to `http`, so 2 of its 151 pages were crawled once under each. This follows from treating the two as separate pages.
@@ -153,3 +151,11 @@ One short entry per significant choice, added when it is made.
 - **Alternative:** checking the URL when a job is created. That misses public names that lead to a private address, and names that change after the check.
 - **Trade-offs:** crawling a site on your own computer needs the setting. A site with both public and private addresses is refused. The list of ranges is our own, because .NET doesn't have one. If the worker is set up to use a web proxy, the check sees the proxy's address and not the website's.
 - **The message says that the address is private.** This reveals whether an internal name exists, though not what is there. It is clearer for someone who enters `localhost` by accident. On a public server we would show "Could not connect" and put the real reason only in the logs.
+
+## Downloading ahead
+
+- **Choice:** up to 5 pages are downloaded at the same time, but they are handled and saved one by one, in the same order as before.
+- **Why:** most of a crawl is spent waiting for the website. The fixed order keeps the tree, the page limit and resuming the same.
+- **Measured, 200 pages each:** a fast site went from 10.6 to 3.3 seconds, with the same pages, order, parents and ratios. A slow news site took 66 to 101 seconds in four crawls before, and 3 to 83 in four crawls after. Its own speed changes a lot between runs, so part of that difference may not come from this change.
+- **Alternative:** handling pages fully in parallel. The order would then differ from run to run.
+- **Trade-offs:** the website gets up to 5 requests at once instead of 1. We would add a limit per website if site owners complained or blocked us.

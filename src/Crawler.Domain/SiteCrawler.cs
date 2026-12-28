@@ -4,10 +4,12 @@ namespace Crawler.Domain;
 /// Crawls one site level by level: the starting page, then the pages it links to, then theirs.
 /// If an earlier attempt was interrupted, it follows the same path again, but uses the pages
 /// that were already saved instead of downloading them.
+/// The next few pages are downloaded ahead, but pages are always handled one by one, in the same order.
 /// </summary>
 public class SiteCrawler(IPageFetcher fetcher, ICrawlStore store)
 {
     private const int MaxRedirects = 10;
+    private const int MaxDownloadsAtOnce = 5;
 
     private record PageToVisit(string Url, int Depth, long? ParentPageId);
 
@@ -20,6 +22,7 @@ public class SiteCrawler(IPageFetcher fetcher, ICrawlStore store)
         var toVisit = new Queue<PageToVisit>();
         toVisit.Enqueue(new PageToVisit(job.Url, Depth: 0, ParentPageId: null));
 
+        await using var downloads = new DownloadsAhead(fetcher, cancellationToken);
         var pageCount = 0;
         while (pageCount < maxPages && toVisit.TryDequeue(out var next))
         {
@@ -28,9 +31,17 @@ public class SiteCrawler(IPageFetcher fetcher, ICrawlStore store)
                 continue;
             }
 
+            // This page and the ones after it, without going over the page limit.
+            var pagesToStart = Math.Min(MaxDownloadsAtOnce, maxPages - pageCount);
+            var upcoming = NextUrls(toVisit, visited).Take(pagesToStart - 1).Prepend(next.Url);
+            foreach (var url in upcoming.Where(url => !savedPages.ContainsKey(url)))
+            {
+                downloads.Start(url);
+            }
+
             if (!savedPages.TryGetValue(next.Url, out var page))
             {
-                page = await VisitAsync(next, startUrl, visited, cancellationToken);
+                page = await VisitAsync(next, startUrl, visited, downloads);
                 page.JobId = job.Id;
                 page = await store.SavePageAsync(page, cancellationToken);
             }
@@ -57,6 +68,11 @@ public class SiteCrawler(IPageFetcher fetcher, ICrawlStore store)
         return new CrawlResult(PageLimitReached: pagesAreLeft);
     }
 
+    private static IEnumerable<string> NextUrls(Queue<PageToVisit> toVisit, HashSet<string> visited)
+    {
+        return toVisit.Select(next => next.Url).Where(url => !visited.Contains(url)).Distinct();
+    }
+
     private static void AddInternalLinks(CrawledPage page, Queue<PageToVisit> toVisit)
     {
         foreach (var edge in page.Edges.Where(edge => edge.IsInternal))
@@ -66,15 +82,15 @@ public class SiteCrawler(IPageFetcher fetcher, ICrawlStore store)
     }
 
     /// <summary>Downloads a page, following redirects as long as they stay on the site and lead somewhere new.</summary>
-    private async Task<CrawledPage> VisitAsync(
-        PageToVisit next, Uri startUrl, HashSet<string> visited, CancellationToken cancellationToken)
+    private static async Task<CrawledPage> VisitAsync(
+        PageToVisit next, Uri startUrl, HashSet<string> visited, DownloadsAhead downloads)
     {
         var page = new CrawledPage { Url = next.Url, Depth = next.Depth, ParentPageId = next.ParentPageId };
         var url = new Uri(next.Url);
 
         for (var redirects = 0; redirects <= MaxRedirects; redirects++)
         {
-            var result = await fetcher.FetchAsync(url, cancellationToken);
+            var result = await downloads.GetAsync(url.AbsoluteUri);
             if (result.Outcome != FetchOutcome.Redirect)
             {
                 FillIn(page, result, url, startUrl);

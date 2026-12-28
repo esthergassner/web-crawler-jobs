@@ -71,6 +71,7 @@ public class SiteCrawlerTests : IPageFetcher, ICrawlStore
         var result = await CrawlAsync(maxPages: maxPages);
 
         Assert.Equal(Math.Min(maxPages, 3), _saved.Count);
+        Assert.Equal(_saved.Count, _requests.Count);
         Assert.Equal(expectedLimitReached, result.PageLimitReached);
     }
 

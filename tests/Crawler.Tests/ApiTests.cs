@@ -151,6 +151,37 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(0.25, root.GetProperty("domainLinkRatio").GetDouble());
     }
 
+    [Theory]
+    [InlineData(JobStatus.Pending, HttpStatusCode.NoContent, JobStatus.Canceled)]
+    [InlineData(JobStatus.Running, HttpStatusCode.NoContent, JobStatus.Canceled)]
+    [InlineData(JobStatus.Completed, HttpStatusCode.Conflict, JobStatus.Completed)]
+    [InlineData(JobStatus.Failed, HttpStatusCode.Conflict, JobStatus.Failed)]
+    [InlineData(JobStatus.Canceled, HttpStatusCode.Conflict, JobStatus.Canceled)]
+    public async Task Only_an_unfinished_job_can_be_canceled(
+        JobStatus before, HttpStatusCode expectedAnswer, JobStatus expectedStatus)
+    {
+        var job = new CrawlJob { Id = Guid.NewGuid(), Url = Home, Status = before, CreatedAt = DateTimeOffset.UtcNow };
+        await using (var db = api.CreateContext())
+        {
+            db.Jobs.Add(job);
+            await db.SaveChangesAsync();
+        }
+
+        var response = await api.Client.PostAsync($"/api/jobs/{job.Id}/cancel", null);
+
+        Assert.Equal(expectedAnswer, response.StatusCode);
+        await using var readDb = api.CreateContext();
+        Assert.Equal(expectedStatus, (await readDb.Jobs.SingleAsync(j => j.Id == job.Id)).Status);
+    }
+
+    [Fact]
+    public async Task An_unknown_job_cannot_be_canceled()
+    {
+        var response = await api.Client.PostAsync($"/api/jobs/{Guid.NewGuid()}/cancel", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     [Fact]
     public async Task A_job_with_no_pages_yet_has_an_empty_tree()
     {

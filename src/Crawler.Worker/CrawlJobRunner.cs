@@ -44,6 +44,10 @@ public class CrawlJobRunner(
         {
             logger.LogInformation("Finished job {JobId}. Failure reason: {FailureReason}", jobId, result.FailureReason ?? "none");
         }
+        else
+        {
+            logger.LogInformation("Job {JobId} was canceled or finished elsewhere, so its status was kept", jobId);
+        }
 
         return RunResult.Finished;
     }

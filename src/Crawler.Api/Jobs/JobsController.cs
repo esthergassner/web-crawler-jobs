@@ -40,6 +40,19 @@ public class JobsController(JobService jobs) : ControllerBase
         return job is null ? NotFound() : job;
     }
 
+    [HttpPost("{jobId:guid}/cancel")]
+    public async Task<IActionResult> Cancel(Guid jobId, CancellationToken cancellationToken)
+    {
+        if (await jobs.TryCancelAsync(jobId, cancellationToken))
+        {
+            return NoContent();
+        }
+
+        return await jobs.GetAsync(jobId, cancellationToken) is null
+            ? NotFound()
+            : Problem("This job has already finished.", statusCode: StatusCodes.Status409Conflict);
+    }
+
     [HttpGet("{jobId:guid}/tree")]
     public async Task<ActionResult<JobTree>> GetTree(Guid jobId, CancellationToken cancellationToken)
     {

@@ -50,6 +50,10 @@ export function listJobs(page: number, pageSize: number): Promise<JobList> {
   return request(`/api/jobs?page=${page}&pageSize=${pageSize}`)
 }
 
+export function cancelJob(jobId: string): Promise<void> {
+  return request(`/api/jobs/${encodeURIComponent(jobId)}/cancel`, { method: 'POST' })
+}
+
 export function getTree(jobId: string): Promise<JobTree> {
   return request(`/api/jobs/${encodeURIComponent(jobId)}/tree`)
 }
@@ -62,7 +66,7 @@ export function createJob(url: string, maxDepth: number): Promise<CreateJobRespo
   })
 }
 
-/** Returns the response's JSON, or throws an Error with a message that can be shown to the user. */
+/** Returns the response's JSON, if it has any, or throws an Error with a message that can be shown to the user. */
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   let response: Response
   try {
@@ -79,7 +83,8 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     throw new Error(await readErrorMessage(response))
   }
 
-  return response.json()
+  const hasNoContent = response.status === 204
+  return hasNoContent ? (undefined as T) : response.json()
 }
 
 async function readErrorMessage(response: Response): Promise<string> {

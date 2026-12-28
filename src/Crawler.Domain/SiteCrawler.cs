@@ -13,7 +13,9 @@ public class SiteCrawler(IPageFetcher fetcher, ICrawlStore store)
 
     private record PageToVisit(string Url, int Depth, long? ParentPageId);
 
-    /// <summary>The crawl fails only if the starting page can't be crawled.</summary>
+    /// <summary>
+    /// The crawl fails only if the starting page can't be crawled. If the job is canceled, it stops before the next page.
+    /// </summary>
     public async Task<CrawlResult> CrawlAsync(CrawlJob job, int maxPages, CancellationToken cancellationToken)
     {
         var startUrl = new Uri(job.Url);
@@ -29,6 +31,11 @@ public class SiteCrawler(IPageFetcher fetcher, ICrawlStore store)
             if (!visited.Add(next.Url))
             {
                 continue;
+            }
+
+            if (await store.IsCanceledAsync(job.Id, cancellationToken))
+            {
+                return new CrawlResult();
             }
 
             // This page and the ones after it, without going over the page limit.

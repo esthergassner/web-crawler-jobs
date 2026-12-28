@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getJob, getTree, isFinished, NotFoundError, type Job, type PageNode } from '../api'
+import { cancelJob, getJob, getTree, isFinished, NotFoundError, type Job, type PageNode } from '../api'
 import { JobStatusLabel } from '../components/JobStatusLabel'
 import { PageTree } from '../components/PageTree'
 import { formatTime } from '../formatTime'
@@ -115,14 +115,45 @@ function JobSummary({ job }: { job: Job }) {
 
 function Progress({ job }: { job: Job }) {
   const visited = job.pagesCrawled + job.pagesFailed + job.pagesSkipped
-  const message = job.status === 'Pending' ? 'Waiting for a worker…' : `Crawling… ${visited} pages visited so far`
+  const message = job.status === 'Pending' ? 'Waiting for a worker…' : `Crawling… Pages visited so far: ${visited}`
 
   // The total isn't known until the crawl ends, so the bar only shows that work is going on.
   return (
     <div role="status">
       <progress aria-label="Crawl progress" />
       <p>{message}</p>
+      <CancelButton jobId={job.jobId} />
     </div>
+  )
+}
+
+function CancelButton({ jobId }: { jobId: string }) {
+  const [isCanceling, setIsCanceling] = useState(false)
+  const [error, setError] = useState<string>()
+
+  async function cancel() {
+    setIsCanceling(true)
+    setError(undefined)
+    try {
+      // The next refresh shows the new status and removes this button.
+      await cancelJob(jobId)
+    } catch (error) {
+      setError((error as Error).message)
+      setIsCanceling(false)
+    }
+  }
+
+  return (
+    <>
+      <button onClick={cancel} disabled={isCanceling}>
+        {isCanceling ? 'Canceling…' : 'Cancel'}
+      </button>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
   )
 }
 

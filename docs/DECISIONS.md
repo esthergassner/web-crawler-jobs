@@ -159,3 +159,9 @@ One short entry per significant choice, added when it is made.
 - **Measured, 200 pages each:** a fast site went from 10.6 to 3.3 seconds, with the same pages, order, parents and ratios. A slow news site took 66 to 101 seconds in four crawls before, and 3 to 83 in four crawls after. Its own speed changes a lot between runs, so part of that difference may not come from this change.
 - **Alternative:** handling pages fully in parallel. The order would then differ from run to run.
 - **Trade-offs:** the website gets up to 5 requests at once instead of 1. We would add a limit per website if site owners complained or blocked us.
+
+## Canceling a job
+
+- **Choice:** the API marks the job Canceled, and the worker checks for that before each page. Pages that were already saved stay visible.
+- **Alternative:** sending a cancel message to the worker. It would stop a little sooner, but the message could get lost or reach the wrong worker.
+- **Trade-offs:** one small query per page. A page that is already being downloaded is finished first, which can take up to about 33 seconds if the site doesn't answer.

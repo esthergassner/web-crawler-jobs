@@ -45,6 +45,11 @@ public class CrawlStore(CrawlerDbContext db, ILogger<CrawlStore> logger) : ICraw
         return updatedRows == 1;
     }
 
+    public Task<bool> IsCanceledAsync(Guid jobId, CancellationToken cancellationToken)
+    {
+        return db.Jobs.AnyAsync(job => job.Id == jobId && job.Status == JobStatus.Canceled, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<CrawledPage>> LoadPagesAsync(Guid jobId, CancellationToken cancellationToken)
     {
         return await PagesWithInternalLinks()

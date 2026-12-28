@@ -81,6 +81,7 @@ The API and workers share only the queue and the database, so either can restart
 |---|---|
 | `POST /api/jobs` with `{ "url": "https://example.com", "maxDepth": 2 }` | `202` and `{ "jobId": "…" }`. `maxDepth` is optional, 0 to 5 |
 | `GET /api/jobs/{id}` | Status, times, failure reason and page counts |
+| `POST /api/jobs/{id}/cancel` | `204`, or `409` if the job has already finished |
 | `GET /api/jobs/{id}/tree` | The pages as a tree |
 | `GET /api/jobs?page=1&pageSize=20` | History, newest first |
 
@@ -161,7 +162,6 @@ A status such as 404 is not retried, because it won't change. One broken page do
 
 - **There is no sign-in or limit on how many jobs someone can create.** Don't put it on a public server like this.
 - **If the API crashes between saving a job and queuing it,** the job stays Pending.
-- **There is no way to cancel a job.**
 - **Crawl speed depends on the website.** 200 pages took about 3 seconds on a fast site, and up to 83 seconds on a slow one.
 - **`robots.txt` is ignored,** and a site gets up to 5 requests at once.
 - **A very slow site can run out of time.** A page that never answers takes about 33 seconds, and a job is marked Failed after 20 minutes. The pages found until then are still shown.

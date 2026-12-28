@@ -18,7 +18,7 @@ Our own-words checklist of the assignment. Tick an item only after seeing it wor
 ### Job lifecycle and API
 
 - [x] R6. A job has a GUID id, input URL, status, created/started/completed times and an optional failure reason
-- [ ] R7. Statuses: Pending, Running, Completed, Failed, Canceled
+- [x] R7. Statuses: Pending, Running, Completed, Failed, Canceled
 - [x] R8. Create a job from `{ url, maxDepth? }`, returning `{ jobId }`; depth defaults to 2
 - [x] R9. Read a job's status and summary
 - [x] R10. Read the result as a tree
@@ -80,7 +80,7 @@ Our own-words checklist of the assignment. Tick an item only after seeing it wor
 
 ## Optional / bonus
 
-- [ ] O1. Cancel a job
+- [x] O1. Cancel a job
 - [ ] O2. GitHub Actions: build and test
 - [ ] O3. Live updates instead of polling (stretch)
 

@@ -237,6 +237,8 @@ public class SiteCrawlerTests : IPageFetcher, ICrawlStore
         return Task.FromResult(_site.GetValueOrDefault(url.AbsoluteUri, notFound));
     }
 
+    public Task<bool> IsCanceledAsync(Guid jobId, CancellationToken cancellationToken) => Task.FromResult(false);
+
     Task<CrawledPage> ICrawlStore.SavePageAsync(CrawledPage page, CancellationToken cancellationToken)
     {
         _saved.Add(page);

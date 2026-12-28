@@ -79,7 +79,7 @@ public class CrawlJobRunnerTests(DatabaseFixture database) : IClassFixture<Datab
     }
 
     [Fact]
-    public async Task A_job_canceled_during_the_crawl_stays_canceled()
+    public async Task A_job_canceled_during_the_crawl_stops_and_stays_canceled()
     {
         var jobId = await AddJobAsync(JobStatus.Pending);
         _beforeFetch = async _ =>
@@ -92,6 +92,8 @@ public class CrawlJobRunnerTests(DatabaseFixture database) : IClassFixture<Datab
         await RunAsync(jobId);
 
         Assert.Equal(JobStatus.Canceled, (await GetJobAsync(jobId)).Status);
+        await using var readDb = database.CreateContext();
+        Assert.Equal(1, await readDb.Pages.CountAsync(page => page.JobId == jobId));
     }
 
     [Fact]

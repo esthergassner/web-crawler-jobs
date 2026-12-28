@@ -30,7 +30,7 @@ public class DownloadsAheadTests : IPageFetcher, ICrawlStore
         await Assert.ThrowsAsync<InvalidOperationException>(CrawlAsync);
 
         Assert.Equal(0, _running);
-        Assert.True(_canceled > 0);
+        Assert.Equal(4, _canceled);
     }
 
     public async Task<FetchResult> FetchAsync(Uri url, CancellationToken cancellationToken)
@@ -43,9 +43,7 @@ public class DownloadsAheadTests : IPageFetcher, ICrawlStore
 
         try
         {
-            // Later pages answer sooner, so saving pages as they arrive would mix up their order.
-            var number = url.AbsolutePath == "/" ? 20 : int.Parse(url.AbsolutePath[1..]);
-            await Task.Delay(TimeSpan.FromMilliseconds(20 + (20 - number) * 10), cancellationToken);
+            await Task.Delay(AnswerTime(url), cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -66,6 +64,8 @@ public class DownloadsAheadTests : IPageFetcher, ICrawlStore
         return Task.FromResult<IReadOnlyList<CrawledPage>>([]);
     }
 
+    public Task<bool> IsCanceledAsync(Guid jobId, CancellationToken cancellationToken) => Task.FromResult(false);
+
     public Task<CrawledPage> SavePageAsync(CrawledPage page, CancellationToken cancellationToken)
     {
         if (_failToSave && page.Url != Home)
@@ -76,6 +76,23 @@ public class DownloadsAheadTests : IPageFetcher, ICrawlStore
         _saved.Add(page.Url);
         page.Id = _saved.Count;
         return Task.FromResult(page);
+    }
+
+    private TimeSpan AnswerTime(Uri url)
+    {
+        if (url.AbsolutePath == "/")
+        {
+            return TimeSpan.FromMilliseconds(20);
+        }
+
+        var number = int.Parse(url.AbsolutePath[1..]);
+        if (_failToSave && number > 1)
+        {
+            return TimeSpan.FromMinutes(1); // Still running when saving page 1 fails.
+        }
+
+        // Later pages answer sooner, so saving pages as they arrive would mix up their order.
+        return TimeSpan.FromMilliseconds(20 + (20 - number) * 10);
     }
 
     private Task<CrawlResult> CrawlAsync()

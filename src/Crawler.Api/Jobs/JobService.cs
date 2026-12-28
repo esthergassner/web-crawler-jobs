@@ -60,6 +60,17 @@ public class JobService(CrawlerDbContext db, CrawlRequestPublisher publisher, IL
             .SingleOrDefaultAsync(cancellationToken);
     }
 
+    /// <summary>Returns false if the job is unknown or has already finished. The worker stops before its next page.</summary>
+    public async Task<bool> TryCancelAsync(Guid jobId, CancellationToken cancellationToken)
+    {
+        var updatedRows = await db.Jobs
+            .Where(job => job.Id == jobId && (job.Status == JobStatus.Pending || job.Status == JobStatus.Running))
+            .ExecuteUpdateAsync(job => job
+                .SetProperty(j => j.Status, JobStatus.Canceled)
+                .SetProperty(j => j.CompletedAt, DateTimeOffset.UtcNow), cancellationToken);
+        return updatedRows == 1;
+    }
+
     public async Task<JobTree?> GetTreeAsync(Guid jobId, CancellationToken cancellationToken)
     {
         if (!await db.Jobs.AnyAsync(job => job.Id == jobId, cancellationToken))

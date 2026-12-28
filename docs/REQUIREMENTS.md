@@ -36,7 +36,7 @@ Our own-words checklist of the assignment. Tick an item only after seeing it wor
 
 ### Domain Link Ratio
 
-- [ ] R19. Ratio = links staying on the starting URL's host / all outgoing links
+- [ ] R19. Ratio = links staying on the starting URL's host / all outgoing links (we also accept the `www` form of the host, see DECISIONS.md)
 - [ ] R20. `mailto:`, `tel:` and other non-HTTP(S) links are not counted
 - [ ] R21. A page with no outgoing links has a ratio of 0
 
@@ -59,9 +59,9 @@ Our own-words checklist of the assignment. Tick an item only after seeing it wor
 - [x] R30. Unit tests for URL normalization (including relative links and fragments)
 - [x] R31. Unit tests for the ratio calculation
 - [ ] R32. An integration-style test using local HTML files (recommended)
-- [ ] R33. Structured logs that include the job id
+- [ ] R33. Structured logs that include the job id or a correlation id
 - [ ] R34. Health endpoints on the API and the worker
-- [ ] R35. API, domain and infrastructure code are kept apart
+- [ ] R35. API, domain and infrastructure code are kept apart, with clear names, small methods and clear error handling
 
 ### Delivery
 

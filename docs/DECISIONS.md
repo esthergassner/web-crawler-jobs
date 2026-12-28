@@ -50,7 +50,8 @@ One short entry per significant choice, added when it is made.
 
 - **Choice:** a leading `www.` is ignored when deciding whether a link is internal. Other subdomains are external.
 - **Why:** many sites redirect between the two. Comparing hosts exactly could end the crawl after one page.
-- **Trade-offs:** a small departure from the assignment, which defines the starting domain as the host of the URL.
+- **Alternatives considered:** the exact host for the ratio, with the `www` rule only for crawling. That is more literal, but adds a second rule, and we would crawl pages that the ratio calls external.
+- **Trade-offs:** a deliberate departure from the assignment, which defines the starting domain as the host of the URL. If a page on `example.com` links only to `www.example.com`, the literal ratio is 0 and ours is 1.
 
 ## Database tables
 

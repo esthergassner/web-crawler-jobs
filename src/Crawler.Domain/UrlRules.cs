@@ -33,25 +33,36 @@ public static partial class UrlRules
 
     private static string? Normalize(Uri url)
     {
-        var isWebAddress = url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps;
-        if (!isWebAddress || HostName(url).Length == 0)
+        if (url.Scheme != Uri.UriSchemeHttp && url.Scheme != Uri.UriSchemeHttps)
         {
             return null;
         }
 
-        // Uri already lower-cases the scheme and resolves "..".
+        try
+        {
+            var normalized = Clean(url);
+            return normalized.Length <= MaxLength ? normalized : null;
+        }
+        catch (UriFormatException)
+        {
+            // Some invalid host names are only rejected when Uri converts them.
+            return null;
+        }
+    }
+
+    // Uri itself lower-cases the scheme, drops default ports and resolves "..".
+    private static string Clean(Uri url)
+    {
         var cleaned = new UriBuilder(url)
         {
             Host = HostName(url),
-            Port = url.IsDefaultPort ? -1 : url.Port,
             UserName = "",
             Password = "",
             Query = url.Query == "?" ? "" : url.Query,
             Fragment = "",
         };
 
-        var normalized = UpperCaseEscapes(cleaned.Uri.AbsoluteUri);
-        return normalized.Length <= MaxLength ? normalized : null;
+        return UpperCaseEscapes(cleaned.Uri.AbsoluteUri);
     }
 
     private static string SiteName(Uri url)

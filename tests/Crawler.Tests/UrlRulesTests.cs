@@ -58,6 +58,7 @@ public class UrlRulesTests
     [InlineData("//")]
     [InlineData("http://./")]
     [InlineData("https://exa mple.com/")]
+    [InlineData("https://exam\u200Dple.com/")]
     [InlineData("https://example.com:99999/")]
     [InlineData("data:text/html,hello")]
     [InlineData("file:///etc/hosts")]
@@ -83,9 +84,20 @@ public class UrlRulesTests
     }
 
     [Fact]
-    public void Very_long_addresses_are_ignored()
+    public void Addresses_over_2000_characters_are_ignored()
     {
-        Assert.Null(UrlRules.Normalize("/" + new string('a', UrlRules.MaxLength), Page));
+        var longestAllowed = "https://example.com/" + new string('a', 1980);
+
+        Assert.Equal(longestAllowed, UrlRules.Normalize(longestAllowed, Page));
+        Assert.Null(UrlRules.Normalize(longestAllowed + "a", Page));
+    }
+
+    [Theory]
+    [InlineData("https://example.com", "https://example.com/")]
+    [InlineData("  http://Example.com/a#b ", "http://example.com/a")]
+    public void A_typed_web_address_is_accepted_and_normalized(string address, string expected)
+    {
+        Assert.Equal(expected, UrlRules.Normalize(address));
     }
 
     [Theory]
@@ -93,6 +105,7 @@ public class UrlRulesTests
     [InlineData("/about")]
     [InlineData("")]
     [InlineData("ftp://example.com")]
+    [InlineData("https://exam\u200Dple.com/")]
     public void A_typed_address_must_be_a_full_web_address(string address)
     {
         Assert.Null(UrlRules.Normalize(address));

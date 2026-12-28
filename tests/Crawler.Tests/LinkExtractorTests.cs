@@ -100,4 +100,34 @@ public class LinkExtractorTests
 
         Assert.Equal(2, links.Count);
     }
+
+    [Fact]
+    public void One_unusable_link_does_not_lose_the_others()
+    {
+        const string html = "<a href='/good'></a><a href='https://exam&zwj;ple.com/'></a>";
+
+        Assert.Equal("https://example.com/good", Assert.Single(LinkExtractor.Extract(html, Page, Page)).Url);
+    }
+
+    [Fact]
+    public void Internal_means_the_site_the_crawl_started_from_not_the_current_page()
+    {
+        var pageOnAnotherSite = new Uri("https://other.com/");
+
+        var links = LinkExtractor.Extract("<a href='/a'></a><a href='https://example.com/b'></a>", pageOnAnotherSite, Page);
+
+        Assert.Equal(
+            [new PageLink("https://other.com/a", false), new PageLink("https://example.com/b", true)],
+            links);
+    }
+
+    [Fact]
+    public void An_unusable_base_tag_falls_back_to_the_page_address()
+    {
+        var page = new Uri("https://example.com/docs/intro");
+
+        var links = LinkExtractor.Extract("<base href='mailto:x'><a href='setup'></a>", page, page);
+
+        Assert.Equal("https://example.com/docs/setup", Assert.Single(links).Url);
+    }
 }

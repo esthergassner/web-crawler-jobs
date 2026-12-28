@@ -61,22 +61,22 @@ Our own-words checklist of the assignment. Tick an item only after seeing it wor
 - [x] R32. An integration-style test using local HTML files (recommended)
 - [x] R33. Structured logs that include the job id or a correlation id
 - [x] R34. Health endpoints on the API and the worker
-- [ ] R35. API, domain and infrastructure code are kept apart, with clear names, small methods and clear error handling
+- [x] R35. API, domain and infrastructure code are kept apart, with clear names, small methods and clear error handling
 
 ### Delivery
 
 - [x] R36. `docker-compose.yml` runs the API, worker, database and broker
-- [ ] R37. README: how to run locally
-- [ ] R38. README: main architecture choices, assumptions, trade-offs and known limitations
-- [ ] R39. README: message schema, idempotency, retry policy (what counts as transient) and dead-letter handling
-- [ ] R40. README: what was built first, what was cut and what comes next, with reasons
+- [x] R37. README: how to run locally
+- [x] R38. README: main architecture choices, assumptions, trade-offs and known limitations
+- [x] R39. README: message schema, idempotency, retry policy (what counts as transient) and dead-letter handling
+- [x] R40. README: what was built first, what was cut and what comes next, with reasons
 
 ## Technical constraints (languages, frameworks, tools)
 
 - [x] T1. .NET 8 and ASP.NET Core REST API
 - [x] T2. React
 - [x] T3. RabbitMQ or Kafka
-- [ ] T4. Any SQL database, with thought given to performance
+- [x] T4. Any SQL database, with thought given to performance
 
 ## Optional / bonus
 

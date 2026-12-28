@@ -110,7 +110,7 @@ One short entry per significant choice, added when it is made.
 ## Running with Docker Compose
 
 - **Two workers by default:** each runs one job at a time, so a second user doesn't have to wait. More can be added with one number.
-- **Crawling one page at a time is fast enough:** a 200-page crawl of a real site took about 10 seconds. A slower site would take longer. We would download several pages at once if typical crawls took minutes.
+- **Pages are crawled one at a time:** 200 pages of a fast site took about 10 seconds, but a slow news site took 66 to 101 seconds, most of it waiting for the site. Downloading the next few pages ahead would help without changing the order.
 - **Each worker is limited to 1 GB of memory:** a small page built to be hostile made the HTML parser use 4 GB. The limit protects the rest of the computer.
 - **Passwords come from a `.env` file that isn't committed.** The database can't be reached from outside Docker, and the other ports only from the same computer.
 - **Seen on a real site:** one test site redirects some `https` pages to `http`, so 2 of its 151 pages were crawled once under each. This follows from treating the two as separate pages.

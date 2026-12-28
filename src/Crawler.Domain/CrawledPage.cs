@@ -24,6 +24,10 @@ public class CrawledPage
     public string? RedirectedToUrl { get; set; }
     public int Depth { get; set; }
     public PageStatus Status { get; set; }
+
+    /// <summary>Why the page failed or was skipped.</summary>
+    public string? StatusReason { get; set; }
+
     public int InternalLinkCount { get; set; }
     public int TotalLinkCount { get; set; }
     public double DomainLinkRatio { get; set; }

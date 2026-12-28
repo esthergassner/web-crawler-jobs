@@ -92,6 +92,9 @@ namespace Crawler.Infrastructure.Database.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("StatusReason")
+                        .HasColumnType("text");
+
                     b.Property<int>("TotalLinkCount")
                         .HasColumnType("integer");
 

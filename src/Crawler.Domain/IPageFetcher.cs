@@ -9,10 +9,12 @@ public enum FetchOutcome
 {
     Html,
     NotHtml,
+
+    /// <summary>The address points to another one, given in RedirectUrl.</summary>
+    Redirect,
+
     Failed,
 }
 
-/// <summary>
-/// The result of downloading one address. FinalUrl differs from the requested address after a redirect.
-/// </summary>
-public record FetchResult(FetchOutcome Outcome, Uri FinalUrl, string Html = "", string? Error = null);
+/// <summary>The result of requesting one address. Redirects are reported, not followed.</summary>
+public record FetchResult(FetchOutcome Outcome, string Html = "", string? RedirectUrl = null, string? Error = null);

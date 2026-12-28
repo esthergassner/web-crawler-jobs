@@ -82,3 +82,11 @@ One short entry per significant choice, added when it is made.
 - **Size limit:** a page over 2 MB counts as failed. Cutting it short would give a wrong ratio. It also keeps out pages with a huge number of links: saving 100,000 took 30 seconds.
 - **Why Polly.Core rather than the HTTP resilience package:** that package's timeout stops once the headers arrive, so a page that stalls halfway could hang. Here the retry and timeout wrap the whole download.
 - **Trade-offs:** a server's `Retry-After` header is ignored, because it can ask for a wait of an hour.
+
+## Crawl order and redirects
+
+- **Order:** pages are visited level by level (breadth-first), one at a time. When the page limit is reached, the pages closest to the start have been crawled, and each page is found by the shortest route.
+- **Redirects:** the downloader only reports a redirect, and the crawler decides whether to follow it. This keeps us off other sites and avoids downloading the same page twice. At most 10 in a row are followed.
+- **Why not use .NET's automatic redirects:** they would download a page on another site before we could stop them, and they won't go from `https` to `http`.
+- **Reasons are saved:** each failed or skipped page stores why, so a failed job can explain itself.
+- **Trade-offs:** crawling one page at a time is slower than several at once, but simpler and gentler on the site.

@@ -45,7 +45,7 @@ public sealed class PageFetcher : IPageFetcher, IDisposable
         }
         catch (Exception error) when (IsDownloadError(error))
         {
-            return new FetchResult(FetchOutcome.Failed, url, Error: Describe(error));
+            return Failed(Describe(error));
         }
     }
 
@@ -55,27 +55,50 @@ public sealed class PageFetcher : IPageFetcher, IDisposable
     {
         // Reading only the headers first avoids downloading files that aren't HTML.
         using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        if (IsRedirect(response))
+        {
+            return ReadRedirect(response, url);
+        }
 
-        var finalUrl = response.RequestMessage?.RequestUri ?? url;
+        response.EnsureSuccessStatusCode();
         if (!IsHtml(response))
         {
-            return new FetchResult(FetchOutcome.NotHtml, finalUrl);
+            return new FetchResult(FetchOutcome.NotHtml);
         }
 
         try
         {
             var body = await ReadBodyAsync(response, cancellationToken);
             return body is null
-                ? new FetchResult(FetchOutcome.Failed, finalUrl, Error: "The page is too large.")
-                : new FetchResult(FetchOutcome.Html, finalUrl, Decode(body, response));
+                ? Failed("It is too large.")
+                : new FetchResult(FetchOutcome.Html, Decode(body, response));
         }
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException)
         {
             // gzip and deflate report damaged data with the first exception, Brotli with the second.
-            return new FetchResult(FetchOutcome.Failed, finalUrl, Error: "The page's content is damaged.");
+            return Failed("Its content is damaged.");
         }
     }
+
+    private static bool IsRedirect(HttpResponseMessage response)
+    {
+        return response.Headers.Location is not null
+            && response.StatusCode is HttpStatusCode.MovedPermanently
+                or HttpStatusCode.Found
+                or HttpStatusCode.SeeOther
+                or HttpStatusCode.TemporaryRedirect
+                or HttpStatusCode.PermanentRedirect;
+    }
+
+    private static FetchResult ReadRedirect(HttpResponseMessage response, Uri url)
+    {
+        var target = UrlRules.Normalize(response.Headers.Location!.OriginalString, url);
+        return target is null
+            ? Failed("It redirects to an address that can't be crawled.")
+            : new FetchResult(FetchOutcome.Redirect, RedirectUrl: target);
+    }
+
+    private static FetchResult Failed(string error) => new(FetchOutcome.Failed, Error: error);
 
     /// <summary>Returns null when the page is over the size limit.</summary>
     private async Task<MemoryStream?> ReadBodyAsync(HttpResponseMessage response, CancellationToken cancellationToken)
@@ -153,7 +176,9 @@ public sealed class PageFetcher : IPageFetcher, IDisposable
         var handler = new SocketsHttpHandler
         {
             AutomaticDecompression = DecompressionMethods.All,
-            MaxAutomaticRedirections = 10,
+
+            // The crawler decides whether a redirect may be followed.
+            AllowAutoRedirect = false,
 
             // One client serves every job, so cookies from one crawl must not reach another.
             UseCookies = false,

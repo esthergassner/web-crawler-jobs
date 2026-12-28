@@ -100,34 +100,30 @@ public class PageFetcherTests : IAsyncLifetime
         Assert.Equal(FetchOutcome.NotHtml, (await FetchAsync()).Outcome);
     }
 
-    [Fact]
-    public async Task The_final_address_is_returned_after_a_redirect()
+    [Theory]
+    [InlineData(301, "/new#top", "/new")]
+    [InlineData(302, "other", "/other")]
+    [InlineData(303, "/new", "/new")]
+    [InlineData(307, "/new", "/new")]
+    [InlineData(308, "/new", "/new")]
+    public async Task A_redirect_is_reported_but_not_followed(int status, string location, string expectedPath)
     {
-        Respond(context =>
-        {
-            if (context.Request.Path == "/new")
-            {
-                return WriteAsync(context, "text/html", "moved here");
-            }
-
-            context.Response.Redirect("/new");
-            return Task.CompletedTask;
-        });
+        RespondWithRedirect(status, location);
 
         var result = await FetchAsync();
 
-        Assert.Equal("/new", result.FinalUrl.AbsolutePath);
-        Assert.Equal("moved here", result.Html);
+        Assert.Equal(FetchOutcome.Redirect, result.Outcome);
+        Assert.Equal(_server.Urls.Single() + expectedPath, result.RedirectUrl);
+        Assert.Equal(1, _requestCount);
     }
 
-    [Fact]
-    public async Task An_endless_redirect_fails()
+    [Theory]
+    [InlineData("ftp://example.com/")]
+    [InlineData("http://exa mple.com/")]
+    [InlineData(null)]
+    public async Task An_unusable_redirect_fails(string? location)
     {
-        Respond(context =>
-        {
-            context.Response.Redirect("/page");
-            return Task.CompletedTask;
-        });
+        RespondWithRedirect(302, location);
 
         Assert.Equal(FetchOutcome.Failed, (await FetchAsync()).Outcome);
     }
@@ -229,6 +225,16 @@ public class PageFetcherTests : IAsyncLifetime
     }
 
     private void Respond(RequestDelegate respond) => _respond = respond;
+
+    private void RespondWithRedirect(int status, string? location)
+    {
+        Respond(context =>
+        {
+            context.Response.StatusCode = status;
+            context.Response.Headers.Location = location;
+            return Task.CompletedTask;
+        });
+    }
 
     private Task<FetchResult> FetchAsync()
     {

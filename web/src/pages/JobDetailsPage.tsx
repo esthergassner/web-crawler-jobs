@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { cancelJob, getJob, getTree, isFinished, NotFoundError, type Job, type PageNode } from '../api'
+import { cancelJob, getJob, getTree, isFinished, NotFoundError, openJobEvents, type Job, type PageNode } from '../api'
 import { JobStatusLabel } from '../components/JobStatusLabel'
 import { PageTree } from '../components/PageTree'
 import { formatTime } from '../formatTime'
 
-const REFRESH_MILLISECONDS = 2000
+const RETRY_MILLISECONDS = 2000
 
 export function JobDetailsPage() {
   const { jobId } = useParams()
@@ -41,7 +41,11 @@ function JobDetails({ jobId }: { jobId: string }) {
   )
 }
 
-/** Loads the job, and loads it again every 2 seconds until it has finished. */
+/**
+ * Loads the job, then receives live updates until it has finished.
+ * If the connection drops, it starts again after 2 seconds. Loading the job first tells us why:
+ * EventSource itself doesn't say whether the job is unknown or the server can't be reached.
+ */
 function useJob(jobId: string) {
   const [job, setJob] = useState<Job>()
   const [error, setError] = useState<string>()
@@ -50,34 +54,52 @@ function useJob(jobId: string) {
   useEffect(() => {
     let isClosed = false
     let timer: number
+    let events: EventSource | undefined
 
-    async function refresh() {
-      let shouldContinue = true
+    async function connect() {
       try {
         const latest = await getJob(jobId)
         if (isClosed) return
         setJob(latest)
         setError(undefined)
-        shouldContinue = !isFinished(latest)
+        if (!isFinished(latest)) listen()
       } catch (error) {
         if (isClosed) return
         if (error instanceof NotFoundError) {
           setNotFound(true)
-          shouldContinue = false
         } else {
           setError((error as Error).message)
+          retryLater()
         }
-      }
-
-      if (shouldContinue) {
-        timer = window.setTimeout(refresh, REFRESH_MILLISECONDS)
       }
     }
 
-    refresh()
+    function listen() {
+      const source = openJobEvents(jobId)
+      events = source
+      source.onmessage = (event) => {
+        const latest: Job = JSON.parse(event.data)
+        setJob(latest)
+        // Without this, the browser would reconnect after the server ends the stream.
+        if (isFinished(latest)) source.close()
+      }
+      source.onerror = () => {
+        // The browser's own reconnecting gives up on some errors, such as a 502 from nginx.
+        source.close()
+        setError('Lost the connection to the server.')
+        retryLater()
+      }
+    }
+
+    function retryLater() {
+      timer = window.setTimeout(connect, RETRY_MILLISECONDS)
+    }
+
+    connect()
     return () => {
       isClosed = true
       window.clearTimeout(timer)
+      events?.close()
     }
   }, [jobId])
 
@@ -135,7 +157,7 @@ function CancelButton({ jobId }: { jobId: string }) {
     setIsCanceling(true)
     setError(undefined)
     try {
-      // The next refresh shows the new status and removes this button.
+      // The next live update shows the new status and removes this button.
       await cancelJob(jobId)
     } catch (error) {
       setError((error as Error).message)

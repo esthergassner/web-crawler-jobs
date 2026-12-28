@@ -6,7 +6,7 @@ namespace Crawler.Api.Jobs;
 
 [ApiController]
 [Route("api/jobs")]
-public class JobsController(JobService jobs) : ControllerBase
+public class JobsController(JobService jobs, JobEventStream eventStream) : ControllerBase
 {
     private const int DefaultMaxDepth = 2;
 
@@ -38,6 +38,19 @@ public class JobsController(JobService jobs) : ControllerBase
     {
         var job = await jobs.GetAsync(jobId, cancellationToken);
         return job is null ? NotFound() : job;
+    }
+
+    [HttpGet("{jobId:guid}/events")]
+    public async Task<IActionResult> GetEvents(Guid jobId, CancellationToken cancellationToken)
+    {
+        var job = await jobs.GetAsync(jobId, cancellationToken);
+        if (job is null)
+        {
+            return NotFound();
+        }
+
+        await eventStream.SendAsync(job, Response, cancellationToken);
+        return new EmptyResult();
     }
 
     [HttpPost("{jobId:guid}/cancel")]

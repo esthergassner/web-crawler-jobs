@@ -137,8 +137,11 @@ One short entry per significant choice, added when it is made.
 
 ## User interface
 
-- **Choice:** React with Vite and React Router, and no other libraries. The Job Details screen asks for the job every 2 seconds until it has finished.
-- **Why polling:** the assignment accepts it, and it recovers by itself when the API is briefly unavailable. Live updates (SignalR) would need the worker to tell the API about every page.
+- **Choice:** React with Vite and React Router, and no other libraries. The Job Details screen receives live updates through server-sent events (SSE) until the job has finished.
+- **Why SSE rather than SignalR:** updates go only from the server to the browser. SSE is plain HTTP and built into browsers, so it needs no extra library.
+- **Trade-off, the server still polls:** for each open Job Details screen, the API checks the database every half second and sends the job if it changed. This moves the polling from the browser to the API; it doesn't remove it. The fuller option is for the worker to publish progress events, which the API passes on. We would do that if many people watched jobs at the same time.
+- **When the connection drops:** the screen keeps the last known status, loads the job again after 2 seconds and reconnects. If only the live connection fails, this repeated loading still keeps the screen up to date.
+- **Limit:** over HTTP/1.1 a browser allows about 6 connections to one address, so with 6 unfinished jobs open in separate tabs, further requests wait. HTTP/2 would solve it, but browsers need HTTPS for that.
 - **Partial results are shown:** a failed job still shows the pages found before it stopped, and a crawl cut short by the page limit says so. Otherwise the screen would suggest that the result is complete.
 - **Trade-offs:** the progress bar shows activity but no percentage, because the total isn't known until the crawl ends.
 - **One address for the UI and API:** nginx serves the UI and passes `/api` on to the API, so no cross-site (CORS) settings are needed.

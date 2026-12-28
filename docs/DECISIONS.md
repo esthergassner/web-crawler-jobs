@@ -65,12 +65,12 @@ One short entry per significant choice, added when it is made.
 
 ## Saving a job and queuing its message
 
-- **Choice:** the API saves the job, then publishes the message and waits for RabbitMQ to confirm it. If that fails, the job is marked Failed and the user gets a 503 with a clear message.
-- **Why:** the user always learns that the crawl didn't start, with very little code.
-- **Alternatives considered:** an outbox table, where the message is saved in the same transaction as the job and sent later by a background task.
-- **No confirmation doesn't prove the message was lost:** it may still arrive late. The worker ignores messages for jobs that have already finished, so a late one does no harm.
-- **Trade-offs:** if the API crashes between the two steps, or the database also fails before the job can be marked Failed, the job stays Pending and never runs.
-- **Would change if:** losing a job was unacceptable. We would then add the outbox.
+- **Choice:** an outbox. The API saves the job and its message to the database together, and a background task in the API sends waiting messages to RabbitMQ every second.
+- **Why:** a job can't be left without a message. If RabbitMQ is down or the API crashes, the message is still in the database and is sent later.
+- **Alternative:** publishing right after saving the job, which we did at first. It needs less code, but a crash between the two steps left a job Pending forever.
+- **A message can be sent twice,** if the API stops after RabbitMQ confirmed it but before it was deleted, or if several API instances run. The worker already handles repeated messages.
+- **Trade-offs:** one more table and background task, and a crawl starts up to a second later. While RabbitMQ is down, users see "Waiting for a worker" and not an error, but `/health` reports the problem.
+- **Would change if:** we ran many API instances. They would then have to divide the messages, to avoid sending most of them twice.
 
 ## API limits
 

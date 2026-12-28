@@ -139,6 +139,24 @@ namespace Crawler.Infrastructure.Database.Migrations
                     b.ToTable("Edges");
                 });
 
+            modelBuilder.Entity("Crawler.Infrastructure.Database.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("MessageId");
+
+                    b.HasIndex("JobId");
+
+                    b.ToTable("OutboxMessages");
+                });
+
             modelBuilder.Entity("Crawler.Domain.CrawledPage", b =>
                 {
                     b.HasOne("Crawler.Domain.CrawlJob", null)
@@ -157,6 +175,15 @@ namespace Crawler.Infrastructure.Database.Migrations
                     b.HasOne("Crawler.Domain.CrawledPage", null)
                         .WithMany("Edges")
                         .HasForeignKey("PageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Crawler.Infrastructure.Database.OutboxMessage", b =>
+                {
+                    b.HasOne("Crawler.Domain.CrawlJob", null)
+                        .WithMany()
+                        .HasForeignKey("JobId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

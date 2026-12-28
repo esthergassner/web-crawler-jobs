@@ -91,3 +91,10 @@ One short entry per significant choice, added when it is made.
 - **Why not use .NET's automatic redirects:** they would download a page on another site before we could stop them, and they won't go from `https` to `http`.
 - **Reasons are saved:** each failed or skipped page stores why, so a failed job can explain itself.
 - **Trade-offs:** crawling one page at a time is slower than several at once, but simpler and gentler on the site.
+
+## Changing a job's status
+
+- **Choice:** each change is one update with a condition, such as "mark Completed, but only if it is still Running".
+- **Why:** otherwise the last save wins. In a test, a canceled job turned into Completed when the worker finished a moment later.
+- **Running jobs may start again:** the previous worker may have crashed. Two workers can therefore run the same job at once, which is wasteful but harmless, because the database refuses duplicates.
+- **Time limit:** a crawl fails after 20 minutes. RabbitMQ gives up on an unconfirmed message after 30, so ours must be shorter.

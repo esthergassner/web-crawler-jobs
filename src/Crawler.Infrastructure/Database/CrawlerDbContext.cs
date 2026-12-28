@@ -8,6 +8,7 @@ public class CrawlerDbContext(DbContextOptions<CrawlerDbContext> options) : DbCo
     public DbSet<CrawlJob> Jobs => Set<CrawlJob>();
     public DbSet<CrawledPage> Pages => Set<CrawledPage>();
     public DbSet<PageEdge> Edges => Set<PageEdge>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -19,6 +20,13 @@ public class CrawlerDbContext(DbContextOptions<CrawlerDbContext> options) : DbCo
 
             // History lists the newest jobs first. Id settles ties so pages of results never overlap.
             job.HasIndex(j => new { j.CreatedAt, j.Id }).IsDescending();
+        });
+
+        modelBuilder.Entity<OutboxMessage>(message =>
+        {
+            message.HasKey(m => m.MessageId);
+            message.Property(m => m.MessageId).ValueGeneratedNever();
+            message.HasOne<CrawlJob>().WithMany().HasForeignKey(m => m.JobId);
         });
 
         modelBuilder.Entity<CrawledPage>(page =>

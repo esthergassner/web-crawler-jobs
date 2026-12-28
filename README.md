@@ -63,7 +63,7 @@ flowchart LR
     W <--> DB
 ```
 
-1. The API saves a job as Pending, puts a message on the queue, and returns the job id straight away.
+1. The API saves a job as Pending together with its message, and returns the job id straight away. A background task in the API then puts the message on the queue (an *outbox*).
 2. A worker takes the message and crawls the site level by level, saving each page as it goes.
 3. The UI asks the API for progress every 2 seconds, then shows the tree.
 
@@ -99,7 +99,7 @@ The full list, with alternatives and trade-offs, is in [docs/DECISIONS.md](docs/
 
 ### Database
 
-- **Jobs**, **Pages** (one row per address visited in a job) and **Edges** (one row per link on a page). Each page points to the page where it was first found, which gives the tree.
+- **Jobs**, **Pages** (one row per address visited in a job), **Edges** (one row per link on a page) and **OutboxMessages** (messages waiting to be sent). Each page points to the page where it was first found, which gives the tree.
 - The tree is read from Pages alone, without touching Edges, the largest table. Link counts and the ratio are stored on the page.
 - A unique index on job and address blocks duplicate pages, and also finds a job's pages quickly. History has its own index, newest first.
 - Measured: with 1 million pages, reading one job's pages took 0.4 ms. With 5,000 jobs, a page of History took 0.02 ms.
@@ -113,6 +113,10 @@ The full list, with alternatives and trade-offs, is in [docs/DECISIONS.md](docs/
 ```
 
 It holds only the job's id. The address and depth stay in the database, so there is one source of truth.
+
+### Sending messages
+
+The API saves the job and its message to the database in one transaction. A background task sends waiting messages every second, and deletes each one after RabbitMQ confirms it. If RabbitMQ is down or the API crashes, the message is sent later.
 
 ### Duplicate messages
 
@@ -163,7 +167,6 @@ A status such as 404 is not retried, because it won't change. One broken page do
 ## Known limitations
 
 - **There is no sign-in or limit on how many jobs someone can create.** Don't put it on a public server like this.
-- **If the API crashes between saving a job and queuing it,** the job stays Pending.
 - **Crawl speed depends on the website.** 200 pages took about 3 seconds on a fast site, and up to 83 seconds on a slow one.
 - **`robots.txt` is ignored,** and a site gets up to 5 requests at once.
 - **A very slow site can run out of time.** A page that never answers takes about 33 seconds, and a job is marked Failed after 20 minutes. The pages found until then are still shown.

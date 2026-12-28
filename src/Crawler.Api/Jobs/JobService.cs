@@ -1,18 +1,16 @@
 using Crawler.Domain;
 using Crawler.Infrastructure.Database;
-using Crawler.Infrastructure.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace Crawler.Api.Jobs;
 
-public class JobService(CrawlerDbContext db, CrawlRequestPublisher publisher, ILogger<JobService> logger)
+public class JobService(CrawlerDbContext db, ILogger<JobService> logger)
 {
     /// <summary>
-    /// Saves a job and queues it. Returns null if it couldn't be queued.
-    /// Takes no cancellation token on purpose: if the user closes the browser between the two steps,
-    /// stopping there would leave a job that never runs.
+    /// Saves a job together with the message that asks a worker to run it. Both are saved or neither is,
+    /// so a job can't be left without a message. OutboxSender sends it.
     /// </summary>
-    public async Task<Guid?> CreateAsync(string url, int maxDepth)
+    public async Task<Guid> CreateAsync(string url, int maxDepth, CancellationToken cancellationToken)
     {
         var job = new CrawlJob
         {
@@ -23,20 +21,15 @@ public class JobService(CrawlerDbContext db, CrawlRequestPublisher publisher, IL
             CreatedAt = DateTimeOffset.UtcNow,
         };
         db.Jobs.Add(job);
-        await db.SaveChangesAsync();
-
-        try
+        db.OutboxMessages.Add(new OutboxMessage
         {
-            await publisher.PublishAsync(new CrawlRequested(Guid.NewGuid(), job.Id, job.CreatedAt));
-        }
-        catch (Exception error)
-        {
-            logger.LogError(error, "Could not queue job {JobId}", job.Id);
-            await MarkAsNotQueuedAsync(job.Id);
-            return null;
-        }
+            MessageId = Guid.NewGuid(),
+            JobId = job.Id,
+            CreatedAt = job.CreatedAt,
+        });
+        await db.SaveChangesAsync(cancellationToken);
 
-        logger.LogInformation("Queued job {JobId} for {Url}", job.Id, job.Url);
+        logger.LogInformation("Created job {JobId} for {Url}", job.Id, job.Url);
         return job.Id;
     }
 
@@ -100,17 +93,5 @@ public class JobService(CrawlerDbContext db, CrawlRequestPublisher publisher, IL
             .ToListAsync(cancellationToken);
 
         return new JobList(items, page, pageSize, totalCount);
-    }
-
-    // Without a confirmation we can't be sure the message was lost: it may still arrive.
-    // Only a Pending job is changed, in case the worker has already started it.
-    private Task MarkAsNotQueuedAsync(Guid jobId)
-    {
-        return db.Jobs
-            .Where(job => job.Id == jobId && job.Status == JobStatus.Pending)
-            .ExecuteUpdateAsync(job => job
-                .SetProperty(j => j.Status, JobStatus.Failed)
-                .SetProperty(j => j.FailureReason, "The job could not be queued. Please start a new crawl.")
-                .SetProperty(j => j.CompletedAt, DateTimeOffset.UtcNow));
     }
 }

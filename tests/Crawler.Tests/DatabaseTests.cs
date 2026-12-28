@@ -1,6 +1,7 @@
 using Crawler.Domain;
 using Crawler.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 
 namespace Crawler.Tests;
@@ -73,6 +74,29 @@ public class DatabaseTests(DatabaseFixture database) : IClassFixture<DatabaseFix
             .Select(_ => (char)random.Next('a', 'z' + 1)));
 
         await SavePageAsync(await AddJobAsync(), Home + tail);
+    }
+
+    [Fact]
+    public async Task A_resumed_crawl_reads_internal_links_in_their_order_on_the_page()
+    {
+        var jobId = await AddJobAsync();
+        await using (var db = database.CreateContext())
+        {
+            var home = NewPage(jobId, Home);
+            home.Edges.Add(new PageEdge { TargetUrl = Home + "c", IsInternal = true, Position = 0 });
+            home.Edges.Add(new PageEdge { TargetUrl = "https://other.com/", IsInternal = false, Position = 1 });
+            home.Edges.Add(new PageEdge { TargetUrl = Home + "a", IsInternal = true, Position = 2 });
+            home.Edges.Add(new PageEdge { TargetUrl = Home + "b", IsInternal = true, Position = 3 });
+            db.Pages.Add(home);
+            await db.SaveChangesAsync();
+        }
+
+        await using var readDb = database.CreateContext();
+        var store = new CrawlStore(readDb, NullLogger<CrawlStore>.Instance);
+        var pages = await store.LoadPagesAsync(jobId, CancellationToken.None);
+
+        string[] expected = [Home + "c", Home + "a", Home + "b"];
+        Assert.Equal(expected, pages.Single().Edges.Select(edge => edge.TargetUrl));
     }
 
     private static async Task AssertDuplicateIsRejectedAsync(Func<Task> save)

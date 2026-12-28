@@ -44,6 +44,21 @@ public class WorkerTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task Log_lines_written_during_a_crawl_carry_the_job_id()
+    {
+        var log = new LogRecorder();
+        await using var site = await StartSiteAsync();
+        await using var worker = api.StartWorker(services => services.AddSingleton<ILoggerProvider>(log));
+
+        var jobId = await CreateJobAsync(site.Urls.Single());
+        await WaitUntilFinishedAsync(jobId);
+
+        var savedPages = log.Lines.Where(line => line.Message.StartsWith("Saved page")).ToList();
+        Assert.Equal(7, savedPages.Count);
+        Assert.All(savedPages, line => Assert.Contains(jobId.ToString(), line.Scope));
+    }
+
+    [Fact]
     public async Task The_worker_reports_that_it_is_healthy()
     {
         await using var worker = api.StartWorker();

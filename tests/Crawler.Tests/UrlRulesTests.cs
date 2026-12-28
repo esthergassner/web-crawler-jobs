@@ -101,6 +101,7 @@ public class UrlRulesTests
     [Theory]
     [InlineData("https://example.com/a", true)]
     [InlineData("http://www.example.com/a", true)]
+    [InlineData("https://example.com:8080/a", true)]
     [InlineData("https://blog.example.com/a", false)]
     [InlineData("https://notexample.com/a", false)]
     [InlineData("https://example.com.evil.com/a", false)]

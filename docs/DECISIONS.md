@@ -5,7 +5,13 @@ One short entry per significant choice, added when it is made.
 ## How we read the unclear parts of the assignment
 
 - **Depth:** the starting page is depth 0, so the default of 2 means the starting page plus two levels of links.
-- **Repeated links:** a page linking to the same normalized URL several times counts as one outgoing link. This keeps the ratio consistent with the stored edges, which are unique.
+- **Repeated links:** a page linking to the same normalized URL several times counts as one outgoing link. The ratio then always matches the stored edges, which are unique, and a repeated menu link can't skew it.
+- **Links to the same page:** a link such as `#top` counts as an internal link. The assignment says to ignore the fragment, not the link.
+- **`http` and `https`, or `www` and non-`www`:** these are the same site but separate pages, because a server can return different content for each. When one redirects to the other, the crawler should recognize the page it has already visited.
+- **Ports:** `example.com:8080` is the same site as `example.com`, because a host doesn't include the port.
+- **What counts as a link:** anything clickable (`<a>` and `<area>`), including links to PDFs and images. "HTML only" limits what is crawled, not what is counted. Files the page only loads, such as images, stylesheets and iframes, don't count.
+- **Starting URL redirects to another site:** the job fails with a message naming the other site. The assignment ties the starting domain to the initial URL, so we don't switch to the new one.
+- **Address typed without `http://` or `https://`:** rejected with a clear message. Guessing would fail on sites that support only one of them.
 - **Tree:** a page can be linked from many pages but appears once in the tree, under the page where it was first found. All the other links are still stored as edges.
 - **Page limit:** a worker setting (default 200), not part of the create request, because the assignment's request has only a URL and a depth.
 - **Failed pages:** one broken page does not fail the job. If the starting page can't be crawled, the job fails.

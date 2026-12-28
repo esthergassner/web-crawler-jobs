@@ -69,4 +69,35 @@ public class LinkExtractorTests
     {
         Assert.Empty(LinkExtractor.Extract(html, Page, Page));
     }
+
+    [Fact]
+    public void A_link_to_the_same_page_counts_as_internal()
+    {
+        var links = LinkExtractor.Extract("<a href='#top'>Top</a><a href='/'>Home</a>", Page, Page);
+
+        Assert.Equal([new PageLink("https://example.com/", true)], links);
+    }
+
+    [Fact]
+    public void Http_https_and_www_versions_are_separate_pages_on_the_same_site()
+    {
+        const string html = """
+            <a href="http://example.com/a"></a>
+            <a href="https://example.com/a"></a>
+            <a href="https://www.example.com/a"></a>
+            """;
+
+        var links = LinkExtractor.Extract(html, Page, Page);
+
+        Assert.Equal(3, links.Count);
+        Assert.All(links, link => Assert.True(link.IsInternal));
+    }
+
+    [Fact]
+    public void Links_to_files_are_counted()
+    {
+        var links = LinkExtractor.Extract("<a href='/guide.pdf'>Guide</a><a href='/logo.png'>Logo</a>", Page, Page);
+
+        Assert.Equal(2, links.Count);
+    }
 }

@@ -42,6 +42,5 @@ AI-assisted development is encouraged by the company's preparation guide. Follow
 - Check every line of `docs/REQUIREMENTS.md`.
 - List anything unfinished under Known gaps in the README.
 - Walk me through the code so I can explain it.
-- Submit a GitHub repository or a ZIP of the project folder, plus anything else the PDF asks for.
-- GitHub: push everything and confirm the reviewers can open the repo. If it's private, they need to be invited.
-- ZIP: create it with `git archive` so it contains only committed files, then extract it and check that it runs.
+- Submit the GitHub repository link, plus anything else the PDF asks for. If the PDF requires another format, follow the PDF.
+- Push everything, then open the link in a signed-out browser window and confirm the latest commit is there.

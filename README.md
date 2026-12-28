@@ -152,9 +152,11 @@ A status such as 404 is not retried, because it won't change. One broken page do
 
 **First:** the URL and ratio rules with their tests, because everything depends on them being right. Then the complete path from API to database, before adding failure handling and the UI. That way there was always a working system.
 
+**After everything required worked:** canceling a job, GitHub Actions, blocking private addresses, downloading pages ahead, and the outbox. Cancel and GitHub Actions are optional items in the assignment. I added the others because testing showed a security gap and slow crawls, and because a crash could leave a job waiting forever.
+
 **Cut:**
 
-- **Live updates (SignalR):** checking every 2 seconds is enough, and simpler.
+- **Live updates:** checking every 2 seconds is enough, and simpler. A working version is in [pull request 2](https://github.com/esthergassner/web-crawler-jobs/pull/2), which explains why I didn't merge it.
 - **Reading `robots.txt`, pages built by JavaScript, and sign-in:** not required, and each would take real time.
 
 **Next, with more time:**
@@ -179,6 +181,6 @@ A status such as 404 is not retried, because it won't change. One broken page do
 - **Some pages are seen differently than in a browser:** links added by JavaScript are missed, redirects made by HTML or JavaScript aren't followed, and an older text encoding is recognized only if the server names it, not the page. Links with non-English letters on such pages can come out wrong.
 - **A site that sets a cookie and redirects to the same page** fails with "It redirects to a page that was already visited", because the crawler doesn't keep cookies.
 - **Changing the 10-second retry wait** means deleting the `crawl-jobs.retry` queue first, because RabbitMQ doesn't allow an existing queue to be changed.
-- **Tested on Windows with Docker Desktop.** I couldn't test on a Mac or on Linux directly.
+- **Tested on Windows with Docker Desktop.** The automated tests also run on Linux, in GitHub Actions. I couldn't test on a Mac.
 
 I used AI assistance (Claude Code) throughout, as the assignment recommends.

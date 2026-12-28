@@ -82,12 +82,14 @@ Our own-words checklist of the assignment. Tick an item only after seeing it wor
 
 - [x] O1. Cancel a job
 - [x] O2. GitHub Actions: build and test
-- [ ] O3. Live updates instead of polling (stretch)
+- [ ] O3. Live updates instead of polling (stretch). Not merged on purpose; a working version is in [pull request 2](https://github.com/esthergassner/web-crawler-jobs/pull/2)
 
 ## Submission rules
 
+The open items are completed by the submission email itself.
+
 - [ ] S1. Send a link to the repo (or a ZIP) before the deadline
-- [ ] S2. It runs on the reviewer's own machine
+- [x] S2. It runs on the reviewer's own machine (checked by following the README from a fresh download)
 - [ ] S3. Send a summary: what was built, choices made, trade-offs and priorities
 - [ ] S4. Reply with interview availability for next week
 

@@ -56,7 +56,7 @@ One short entry per significant choice, added when it is made.
 
 ## Database tables
 
-- **Choice:** three tables. Jobs; Pages (one row per visited address); Edges (one row per link on a page). Each page points to the page where it was first found, and that forms the tree.
+- **Choice:** three main tables. Jobs; Pages (one row per visited address); Edges (one row per link on a page). Each page points to the page where it was first found, and that forms the tree. A small fourth table holds messages waiting to be sent (see "Saving a job and queuing its message").
 - **Why:** the tree can be read with one query on Pages, without touching the much larger Edges table. Edges still keep every parent-to-child link.
 - **Duplicates:** the database blocks them with a unique index on job + address, and a key on page + link address. This holds even if two workers process the same message at once.
 - **Link counts and ratio are stored on the page** rather than recalculated from Edges on every read. They can't go out of date, because a page is written once.
@@ -131,14 +131,15 @@ One short entry per significant choice, added when it is made.
 ## Health checks and logs
 
 - **Health:** `/health` on the API checks the database and RabbitMQ. On a worker it checks the database and that the worker is really listening, because it can be connected to RabbitMQ and still receive nothing.
-- **Logs:** .NET's built-in JSON format, one object per line. While a worker runs a job, every line includes the job id and message id. The API logs the same job id, so one search follows a job through both services.
+- **Logs:** .NET's built-in JSON format, one object per line. While a worker runs a job, every line includes the job id and message id. The API logs the same ids when it creates and queues a job, so one search follows a job through both services. Failed jobs are logged as warnings.
 - **Why not Serilog or OpenTelemetry:** the built-in logger already does what is required.
 - **Would change if:** there were more services, or a central place to send logs and traces to.
 
 ## User interface
 
 - **Choice:** React with Vite and React Router, and no other libraries. The Job Details screen asks for the job every 2 seconds until it has finished.
-- **Why polling:** the assignment accepts it, and it recovers by itself when the API is briefly unavailable. Live updates (SignalR) would need the worker to tell the API about every page.
+- **Why polling:** the assignment accepts it, and it recovers by itself when the API is briefly unavailable. Truly live updates would need the worker to tell the API about every page.
+- **Alternative we built but didn't merge:** server-sent events, in [pull request 2](https://github.com/esthergassner/web-crawler-jobs/pull/2). Updates arrive sooner, but the API still checks the database for each open screen, and it would have replaced a well-tested screen shortly before submitting.
 - **Partial results are shown:** a failed job still shows the pages found before it stopped, and a crawl cut short by the page limit says so. Otherwise the screen would suggest that the result is complete.
 - **Trade-offs:** the progress bar shows activity but no percentage, because the total isn't known until the crawl ends.
 - **One address for the UI and API:** nginx serves the UI and passes `/api` on to the API, so no cross-site (CORS) settings are needed.

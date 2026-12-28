@@ -32,7 +32,7 @@ public class JobService(CrawlerDbContext db, CrawlRequestPublisher publisher, IL
         catch (Exception error)
         {
             logger.LogError(error, "Could not queue job {JobId}", job.Id);
-            await MarkAsNotQueuedAsync(job);
+            await MarkAsNotQueuedAsync(job.Id);
             return null;
         }
 
@@ -90,11 +90,15 @@ public class JobService(CrawlerDbContext db, CrawlRequestPublisher publisher, IL
         return new JobList(items, page, pageSize, totalCount);
     }
 
-    private async Task MarkAsNotQueuedAsync(CrawlJob job)
+    // Without a confirmation we can't be sure the message was lost: it may still arrive.
+    // Only a Pending job is changed, in case the worker has already started it.
+    private Task MarkAsNotQueuedAsync(Guid jobId)
     {
-        job.Status = JobStatus.Failed;
-        job.FailureReason = "The job could not be queued. Please start a new crawl.";
-        job.CompletedAt = DateTimeOffset.UtcNow;
-        await db.SaveChangesAsync();
+        return db.Jobs
+            .Where(job => job.Id == jobId && job.Status == JobStatus.Pending)
+            .ExecuteUpdateAsync(job => job
+                .SetProperty(j => j.Status, JobStatus.Failed)
+                .SetProperty(j => j.FailureReason, "The job could not be queued. Please start a new crawl.")
+                .SetProperty(j => j.CompletedAt, DateTimeOffset.UtcNow));
     }
 }

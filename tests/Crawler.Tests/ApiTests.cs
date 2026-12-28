@@ -35,6 +35,7 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     [InlineData("""{ "url": "" }""", "http:// or https://")]
     [InlineData("""{ "url": null }""", "http:// or https://")]
     [InlineData("{ }", "http:// or https://")]
+    [InlineData("{ }", "2000 characters")]
     [InlineData("""{ "url": "https://example.com", "maxDepth": -1 }""", "between 0 and 5")]
     [InlineData("""{ "url": "https://example.com", "maxDepth": 6 }""", "between 0 and 5")]
     [InlineData("""{ "url": "https://example.com", "maxDepth": "two" }""", "maxDepth")]
@@ -110,6 +111,32 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(3, job.GetProperty("pagesCrawled").GetInt32());
         Assert.Equal(1, job.GetProperty("pagesFailed").GetInt32());
         Assert.Equal(1, job.GetProperty("pagesSkipped").GetInt32());
+    }
+
+    [Fact]
+    public async Task The_tree_shows_link_counts_ratio_and_the_final_address()
+    {
+        var jobId = await AddJobAsync(DateTimeOffset.UtcNow);
+        await using (var db = api.CreateContext())
+        {
+            db.Pages.Add(new CrawledPage
+            {
+                JobId = jobId,
+                Url = Home,
+                RedirectedToUrl = Home + "start",
+                InternalLinkCount = 1,
+                TotalLinkCount = 4,
+                DomainLinkRatio = 0.25,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var root = (await GetAsync($"/api/jobs/{jobId}/tree")).GetProperty("root");
+
+        Assert.Equal(Home + "start", root.GetProperty("url").GetString());
+        Assert.Equal(1, root.GetProperty("internalLinkCount").GetInt32());
+        Assert.Equal(4, root.GetProperty("totalLinkCount").GetInt32());
+        Assert.Equal(0.25, root.GetProperty("domainLinkRatio").GetDouble());
     }
 
     [Fact]

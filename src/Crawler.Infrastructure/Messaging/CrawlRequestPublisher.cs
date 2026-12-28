@@ -5,7 +5,7 @@ namespace Crawler.Infrastructure.Messaging;
 
 public class CrawlRequestPublisher(RabbitMqConnection rabbitMq)
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
     // With confirmations on, publishing waits until RabbitMQ has accepted the message and throws if it doesn't.
     private static readonly CreateChannelOptions WithConfirmations = new(

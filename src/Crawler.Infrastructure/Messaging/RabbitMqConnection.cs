@@ -10,6 +10,9 @@ public sealed class RabbitMqConnection(string address) : IAsyncDisposable
         Uri = new Uri(address),
         RequestedConnectionTimeout = TimeSpan.FromSeconds(5),
 
+        // How long to wait for RabbitMQ's answers, such as when closing a channel. The default is 20 seconds.
+        ContinuationTimeout = TimeSpan.FromSeconds(3),
+
         // GetAsync replaces a lost connection, so the library shouldn't do it as well.
         AutomaticRecoveryEnabled = false,
     };

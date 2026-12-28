@@ -67,7 +67,8 @@ One short entry per significant choice, added when it is made.
 - **Choice:** the API saves the job, then publishes the message and waits for RabbitMQ to confirm it. If that fails, the job is marked Failed and the user gets a 503 with a clear message.
 - **Why:** the user always learns that the crawl didn't start, with very little code.
 - **Alternatives considered:** an outbox table, where the message is saved in the same transaction as the job and sent later by a background task.
-- **Trade-offs:** if the API crashes between the two steps, the job stays Pending and never runs.
+- **No confirmation doesn't prove the message was lost:** it may still arrive late. The worker ignores messages for jobs that have already finished, so a late one does no harm.
+- **Trade-offs:** if the API crashes between the two steps, or the database also fails before the job can be marked Failed, the job stays Pending and never runs.
 - **Would change if:** losing a job was unacceptable. The outbox is an optional step at the end.
 
 ## API limits

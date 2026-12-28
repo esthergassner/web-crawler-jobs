@@ -16,7 +16,9 @@ public class JobsController(JobService jobs) : ControllerBase
         var url = UrlRules.Normalize(request.Url ?? "");
         if (url is null)
         {
-            ModelState.AddModelError("url", "Enter a full web address, starting with http:// or https://.");
+            ModelState.AddModelError(
+                "url",
+                $"Enter a full web address, starting with http:// or https:// and up to {UrlRules.MaxLength} characters long.");
             return ValidationProblem();
         }
 

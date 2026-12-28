@@ -10,4 +10,6 @@ public class CrawlSettings
     /// Must stay below 30 minutes, when RabbitMQ gives up on a message that hasn't been confirmed.
     /// </summary>
     public TimeSpan TimeLimit { get; init; } = TimeSpan.FromMinutes(20);
+
+    public bool AllowPrivateAddresses { get; init; }
 }

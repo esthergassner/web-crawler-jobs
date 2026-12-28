@@ -16,6 +16,7 @@ public class PageFetcherTests : IAsyncLifetime
         Timeout = TimeSpan.FromMilliseconds(500),
         RetryDelay = TimeSpan.FromMilliseconds(1),
         MaxPageBytes = 1000,
+        AllowPrivateAddresses = true, // The test server runs on this computer.
     };
 
     private readonly PageFetcher _fetcher = new(QuickLimits);
@@ -57,6 +58,36 @@ public class PageFetcherTests : IAsyncLifetime
 
         Assert.Equal(FetchOutcome.Html, result.Outcome);
         Assert.Equal("<p>café</p>", result.Html);
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1")]
+    [InlineData("localhost")]
+    [InlineData("[::ffff:127.0.0.1]")]
+    public async Task Private_addresses_are_refused_without_connecting(string host)
+    {
+        using var fetcher = new PageFetcher(new FetchLimits { RetryDelay = TimeSpan.FromMinutes(1) });
+        var port = new Uri(_server.Urls.Single()).Port;
+
+        var result = await fetcher.FetchAsync(new Uri($"http://{host}:{port}"), CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(10)); // A retry would take longer.
+
+        Assert.Equal(FetchOutcome.Failed, result.Outcome);
+        Assert.Contains("private or local network", result.Error);
+        Assert.Equal(0, _requestCount);
+    }
+
+    [Fact]
+    public async Task All_addresses_of_a_website_are_tried()
+    {
+        // "localhost" usually leads to ::1 as well, where the test server doesn't listen.
+        using var fetcher = new PageFetcher(new FetchLimits { AllowPrivateAddresses = true });
+        Respond(context => WriteAsync(context, "text/html", "found"));
+        var port = new Uri(_server.Urls.Single()).Port;
+
+        var result = await fetcher.FetchAsync(new Uri($"http://localhost:{port}"), CancellationToken.None);
+
+        Assert.Equal("found", result.Html);
     }
 
     [Theory]
@@ -225,7 +256,7 @@ public class PageFetcherTests : IAsyncLifetime
     public async Task A_server_that_cannot_be_reached_fails()
     {
         // Windows can take a few seconds to refuse a connection, so this uses the normal timeout.
-        using var fetcher = new PageFetcher(new FetchLimits { Retries = 1 });
+        using var fetcher = new PageFetcher(new FetchLimits { Retries = 1, AllowPrivateAddresses = true });
 
         var result = await fetcher.FetchAsync(new Uri("http://127.0.0.1:1/"), CancellationToken.None);
 

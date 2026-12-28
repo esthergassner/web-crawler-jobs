@@ -35,6 +35,7 @@ Good sites to try are `https://books.toscrape.com` and `https://quotes.toscrape.
 - **Windows Command Prompt:** use `copy` instead of `cp`, or use PowerShell.
 - **Mac with Apple Silicon:** no extra settings should be needed, but I couldn't test it.
 - **A port is already in use:** change it in `.env`.
+- **Crawling a site on your own computer or network:** this is blocked by default. Set `ALLOW_PRIVATE_ADDRESSES=true` in `.env` and run `docker compose up -d`. Use `http://host.docker.internal:<port>` for your own computer, because `localhost` means the container itself.
 - **More workers:** `docker compose up -d --scale worker=4`.
 - **Settings:** passwords are in `.env`. The services read their connection strings from the environment variables `ConnectionStrings__Database` and `ConnectionStrings__RabbitMq`, set in `docker-compose.yml`. The page limit, time limit and number of attempts are in `src/Crawler.Worker/appsettings.json`. If you change a password after the first start, run `docker compose down -v` first, because the database and RabbitMQ keep the old one.
 
@@ -90,6 +91,7 @@ The full list, with alternatives and trade-offs, is in [docs/DECISIONS.md](docs/
 - **One message per job, not per page.** It is easy to know when a job is finished and to enforce the page limit. One job can't be split between workers, but with a 200-page limit it doesn't need to be.
 - **RabbitMQ, not Kafka.** This is a work queue. RabbitMQ confirms each message and has dead-lettering built in.
 - **PostgreSQL.** A small download that runs natively on Intel and Apple Silicon computers.
+- **Private and local network addresses are blocked.** Otherwise anyone could use the crawler to reach internal services, such as the database (server-side request forgery, SSRF). The check is made on the IP address at the moment of connecting, because any website name can lead to a private address.
 - **Crawling level by level.** If the page limit cuts a crawl short, the pages nearest the start are the ones that were crawled.
 
 ### Database
@@ -157,7 +159,7 @@ A status such as 404 is not retried, because it won't change. One broken page do
 
 ## Known limitations
 
-- **The crawler can reach private network addresses.** It is meant to run on your own computer. Don't put it on a public server like this.
+- **There is no sign-in or limit on how many jobs someone can create.** Don't put it on a public server like this.
 - **If the API crashes between saving a job and queuing it,** the job stays Pending.
 - **There is no way to cancel a job.**
 - **Pages are downloaded one at a time.** 200 pages took about 10 seconds on a fast site, and over a minute on a slow one.

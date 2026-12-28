@@ -6,10 +6,13 @@ using Crawler.Worker;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var settings = builder.Configuration.GetSection("Crawl").Get<CrawlSettings>() ?? new CrawlSettings();
+var fetchLimits = new FetchLimits { AllowPrivateAddresses = settings.AllowPrivateAddresses };
+
 builder.Services.AddCrawlerDatabase(builder.Configuration);
 builder.Services.AddCrawlerMessaging(builder.Configuration);
-builder.Services.AddSingleton(builder.Configuration.GetSection("Crawl").Get<CrawlSettings>() ?? new CrawlSettings());
-builder.Services.AddSingleton<IPageFetcher>(_ => new PageFetcher(new FetchLimits()));
+builder.Services.AddSingleton(settings);
+builder.Services.AddSingleton<IPageFetcher>(_ => new PageFetcher(fetchLimits));
 builder.Services.AddScoped<CrawlStore>();
 builder.Services.AddScoped<ICrawlStore>(services => services.GetRequiredService<CrawlStore>());
 builder.Services.AddScoped<SiteCrawler>();

@@ -36,6 +36,7 @@ public class ApiFixture : IAsyncLifetime
         {
             builder.UseSetting("ConnectionStrings:Database", _database.ConnectionString);
             builder.UseSetting("ConnectionStrings:RabbitMq", _rabbitMq.GetConnectionString());
+            builder.UseSetting("Crawl:AllowPrivateAddresses", "true"); // The test site runs on this computer.
             builder.ConfigureTestServices(services => replaceServices?.Invoke(services));
         });
         _ = worker.Services; // Reading this starts the program.

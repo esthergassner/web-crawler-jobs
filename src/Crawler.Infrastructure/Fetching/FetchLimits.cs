@@ -11,4 +11,7 @@ public record FetchLimits
     public TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(1);
 
     public int MaxPageBytes { get; init; } = 2 * 1024 * 1024;
+
+    /// <summary>Off by default, so that users can't reach internal services through the crawler.</summary>
+    public bool AllowPrivateAddresses { get; init; }
 }

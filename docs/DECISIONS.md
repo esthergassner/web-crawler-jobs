@@ -145,3 +145,10 @@ One short entry per significant choice, added when it is made.
 - **Trade-offs:** the progress bar shows activity but no percentage, because the total isn't known until the crawl ends.
 - **One address for the UI and API:** nginx serves the UI and passes `/api` on to the API, so no cross-site (CORS) settings are needed.
 - **History refreshes on request,** with a button, not by itself. Job Details is the screen for following a running job.
+
+## Blocking private and local addresses
+
+- **Choice:** the worker refuses to connect to private and local network addresses, unless `ALLOW_PRIVATE_ADDRESSES` is on.
+- **Why:** entering `http://rabbitmq:15672` made the crawler visit our own RabbitMQ. On a public server, anyone could explore the internal network that way (SSRF).
+- **Alternative:** checking the URL when a job is created. That misses public names that lead to a private address, and names that change after the check.
+- **Trade-offs:** crawling a site on your own computer needs the setting. A site with both public and private addresses is refused. The list of ranges is our own, because .NET doesn't have one. If the worker is set up to use a web proxy, the check sees the proxy's address and not the website's.

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using Crawler.Domain;
 using Polly;
@@ -162,21 +163,49 @@ public sealed class PageFetcher : IPageFetcher, IDisposable
             return status is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests || (int)status >= 500;
         }
 
-        return IsDownloadError(error);
+        return IsDownloadError(error) && error.InnerException is not PrivateAddressException;
     }
 
     private static string Describe(Exception error) => error switch
     {
         HttpRequestException { StatusCode: { } status } => $"The server answered with status {(int)status}.",
+        { InnerException: PrivateAddressException } =>
+            "It is on a private or local network, which is blocked unless ALLOW_PRIVATE_ADDRESSES is on.",
         TimeoutRejectedException => "The server took too long to answer.",
         _ => "Could not connect to the server.",
     };
 
-    private static HttpClient CreateHttpClient()
+    /// <summary>
+    /// Checks the address that is really used. Checking the URL earlier isn't enough,
+    /// because any website name can lead to a private address.
+    /// </summary>
+    private async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)
+    {
+        var addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, cancellationToken);
+        if (!_limits.AllowPrivateAddresses && addresses.Any(PrivateNetworks.Contains))
+        {
+            throw new PrivateAddressException();
+        }
+
+        var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+        try
+        {
+            await socket.ConnectAsync(addresses, context.DnsEndPoint.Port, cancellationToken);
+            return new NetworkStream(socket, ownsSocket: true);
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+    }
+
+    private HttpClient CreateHttpClient()
     {
         var handler = new SocketsHttpHandler
         {
             AutomaticDecompression = DecompressionMethods.All,
+            ConnectCallback = ConnectAsync,
 
             // The crawler decides whether a redirect may be followed.
             AllowAutoRedirect = false,

@@ -57,7 +57,9 @@ services:
     build:
       context: .
       dockerfile: src/Crawler.Worker/Dockerfile
-    environment: *connections
+    environment:
+      <<: *connections
+      Crawl__AllowPrivateAddresses: ${ALLOW_PRIVATE_ADDRESSES:-false}
     # Each worker runs one job at a time. Raise this to run more jobs at once.
     deploy:
       replicas: 2

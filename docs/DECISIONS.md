@@ -74,3 +74,11 @@ One short entry per significant choice, added when it is made.
 
 - **Choice:** depth can be 0 to 5, and history returns at most 100 jobs per page.
 - **Why:** the assignment sets no upper limits, and without them one request could ask for a huge amount of work.
+
+## Downloading pages
+
+- **Choice:** each attempt has 10 seconds, including the download itself, and there are 2 retries after waits of 1 and 2 seconds.
+- **What is retried:** no answer, a dropped connection, a timeout, and statuses 408, 429 and 5xx. Others, such as 404, won't change, so they aren't retried.
+- **Size limit:** a page over 2 MB counts as failed. Cutting it short would give a wrong ratio. It also keeps out pages with a huge number of links: saving 100,000 took 30 seconds.
+- **Why Polly.Core rather than the HTTP resilience package:** that package's timeout stops once the headers arrive, so a page that stalls halfway could hang. Here the retry and timeout wrap the whole download.
+- **Trade-offs:** a server's `Retry-After` header is ignored, because it can ask for a wait of an hour.

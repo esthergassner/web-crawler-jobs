@@ -1,0 +1,157 @@
+using System.Net;
+using System.Text;
+using Crawler.Domain;
+using Polly;
+using Polly.Retry;
+using Polly.Timeout;
+
+namespace Crawler.Infrastructure.Fetching;
+
+/// <summary>Downloads one page, retrying problems that may go away by themselves.</summary>
+public sealed class PageFetcher : IPageFetcher, IDisposable
+{
+    private readonly FetchLimits _limits;
+    private readonly HttpClient _http;
+    private readonly ResiliencePipeline _retryAndTimeout;
+
+    public PageFetcher(FetchLimits limits)
+    {
+        _limits = limits;
+        _http = CreateHttpClient();
+        _retryAndTimeout = new ResiliencePipelineBuilder()
+            .AddRetry(new RetryStrategyOptions
+            {
+                ShouldHandle = new PredicateBuilder().Handle<Exception>(IsTransient),
+                MaxRetryAttempts = limits.Retries,
+                Delay = limits.RetryDelay,
+                BackoffType = DelayBackoffType.Exponential,
+            })
+            .AddTimeout(limits.Timeout)
+            .Build();
+    }
+
+    public async Task<FetchResult> FetchAsync(Uri url, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _retryAndTimeout.ExecuteAsync(
+                async attemptToken => await FetchOnceAsync(url, attemptToken), cancellationToken);
+        }
+        catch (Exception error) when (IsDownloadError(error))
+        {
+            return new FetchResult(FetchOutcome.Failed, url, Error: Describe(error));
+        }
+    }
+
+    public void Dispose() => _http.Dispose();
+
+    private async Task<FetchResult> FetchOnceAsync(Uri url, CancellationToken cancellationToken)
+    {
+        // Reading only the headers first avoids downloading files that aren't HTML.
+        using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        var finalUrl = response.RequestMessage?.RequestUri ?? url;
+        if (!IsHtml(response))
+        {
+            return new FetchResult(FetchOutcome.NotHtml, finalUrl);
+        }
+
+        var body = await ReadBodyAsync(response, cancellationToken);
+        return body is null
+            ? new FetchResult(FetchOutcome.Failed, finalUrl, Error: "The page is too large.")
+            : new FetchResult(FetchOutcome.Html, finalUrl, Decode(body, response));
+    }
+
+    /// <summary>Returns null when the page is over the size limit.</summary>
+    private async Task<MemoryStream?> ReadBodyAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        var body = new MemoryStream();
+        var buffer = new byte[81920];
+
+        int bytesRead;
+        while ((bytesRead = await stream.ReadAsync(buffer, cancellationToken)) > 0)
+        {
+            if (body.Length + bytesRead > _limits.MaxPageBytes)
+            {
+                return null;
+            }
+
+            body.Write(buffer, 0, bytesRead);
+        }
+
+        body.Position = 0;
+        return body;
+    }
+
+    private static string Decode(MemoryStream body, HttpResponseMessage response)
+    {
+        using var reader = new StreamReader(body, GetEncoding(response));
+        return reader.ReadToEnd();
+    }
+
+    private static Encoding GetEncoding(HttpResponseMessage response)
+    {
+        var name = response.Content.Headers.ContentType?.CharSet?.Trim('"');
+        try
+        {
+            return string.IsNullOrEmpty(name) ? Encoding.UTF8 : Encoding.GetEncoding(name);
+        }
+        catch (ArgumentException)
+        {
+            return Encoding.UTF8;
+        }
+    }
+
+    private static bool IsHtml(HttpResponseMessage response)
+    {
+        var type = response.Content.Headers.ContentType?.MediaType?.ToLowerInvariant();
+        return type is "text/html" or "application/xhtml+xml";
+    }
+
+    private static bool IsDownloadError(Exception error)
+    {
+        return error is HttpRequestException or IOException or TimeoutRejectedException;
+    }
+
+    // Worth retrying: no answer, a dropped connection, a busy server or a server error.
+    // Not worth retrying: answers such as 404, which won't change.
+    private static bool IsTransient(Exception error)
+    {
+        if (error is HttpRequestException { StatusCode: { } status })
+        {
+            return status is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests || (int)status >= 500;
+        }
+
+        return IsDownloadError(error);
+    }
+
+    private static string Describe(Exception error) => error switch
+    {
+        HttpRequestException { StatusCode: { } status } => $"The server answered with status {(int)status}.",
+        TimeoutRejectedException => "The server took too long to answer.",
+        _ => "Could not connect to the server.",
+    };
+
+    private static HttpClient CreateHttpClient()
+    {
+        var handler = new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.All,
+            MaxAutomaticRedirections = 10,
+
+            // One client serves every job, so cookies from one crawl must not reach another.
+            UseCookies = false,
+
+            // Reconnecting now and then picks up changed server addresses.
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        };
+
+        // The timeout is handled above, so that it applies to each attempt.
+        var http = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("web-crawler-jobs/1.0");
+        http.DefaultRequestHeaders.Accept.ParseAdd("text/html, application/xhtml+xml");
+        return http;
+    }
+}

@@ -1,0 +1,212 @@
+using System.Text;
+using Crawler.Domain;
+using Crawler.Infrastructure.Fetching;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+
+namespace Crawler.Tests;
+
+/// <summary>Downloads pages from a small web server started by the test.</summary>
+public class PageFetcherTests : IAsyncLifetime
+{
+    private static readonly FetchLimits QuickLimits = new()
+    {
+        Timeout = TimeSpan.FromMilliseconds(500),
+        RetryDelay = TimeSpan.FromMilliseconds(1),
+        MaxPageBytes = 1000,
+    };
+
+    private readonly PageFetcher _fetcher = new(QuickLimits);
+    private WebApplication _server = null!;
+    private RequestDelegate _respond = _ => Task.CompletedTask;
+    private int _requestCount;
+
+    public async Task InitializeAsync()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Logging.ClearProviders();
+        _server = builder.Build();
+        _server.Run(context =>
+        {
+            Interlocked.Increment(ref _requestCount);
+            return _respond(context);
+        });
+        await _server.StartAsync();
+    }
+
+    public async Task DisposeAsync()
+    {
+        _fetcher.Dispose();
+        await _server.DisposeAsync();
+    }
+
+    [Theory]
+    [InlineData("text/html")]
+    [InlineData("text/html; charset=utf-8")]
+    [InlineData("TEXT/HTML; charset=\"nonsense\"")]
+    [InlineData("application/xhtml+xml")]
+    public async Task Html_pages_are_downloaded(string contentType)
+    {
+        Respond(context => WriteAsync(context, contentType, "<p>café</p>"));
+
+        var result = await FetchAsync();
+
+        Assert.Equal(FetchOutcome.Html, result.Outcome);
+        Assert.Equal("<p>café</p>", result.Html);
+    }
+
+    [Theory]
+    [InlineData("application/pdf")]
+    [InlineData("image/png")]
+    [InlineData(null)]
+    public async Task Other_files_are_reported_as_not_html(string? contentType)
+    {
+        Respond(context => WriteAsync(context, contentType, "data"));
+
+        Assert.Equal(FetchOutcome.NotHtml, (await FetchAsync()).Outcome);
+    }
+
+    [Fact]
+    public async Task The_final_address_is_returned_after_a_redirect()
+    {
+        Respond(context =>
+        {
+            if (context.Request.Path == "/new")
+            {
+                return WriteAsync(context, "text/html", "moved here");
+            }
+
+            context.Response.Redirect("/new");
+            return Task.CompletedTask;
+        });
+
+        var result = await FetchAsync();
+
+        Assert.Equal("/new", result.FinalUrl.AbsolutePath);
+        Assert.Equal("moved here", result.Html);
+    }
+
+    [Fact]
+    public async Task An_endless_redirect_fails()
+    {
+        Respond(context =>
+        {
+            context.Response.Redirect("/page");
+            return Task.CompletedTask;
+        });
+
+        Assert.Equal(FetchOutcome.Failed, (await FetchAsync()).Outcome);
+    }
+
+    [Theory]
+    [InlineData(404, 1)]
+    [InlineData(403, 1)]
+    [InlineData(408, 3)]
+    [InlineData(429, 3)]
+    [InlineData(500, 3)]
+    [InlineData(503, 3)]
+    public async Task Only_errors_that_may_go_away_are_retried(int status, int expectedRequests)
+    {
+        Respond(context =>
+        {
+            context.Response.StatusCode = status;
+            return Task.CompletedTask;
+        });
+
+        var result = await FetchAsync();
+
+        Assert.Equal(FetchOutcome.Failed, result.Outcome);
+        Assert.Contains(status.ToString(), result.Error);
+        Assert.Equal(expectedRequests, _requestCount);
+    }
+
+    [Fact]
+    public async Task A_page_that_recovers_is_downloaded()
+    {
+        Respond(context =>
+        {
+            if (_requestCount < 3)
+            {
+                context.Response.StatusCode = 503;
+                return Task.CompletedTask;
+            }
+
+            return WriteAsync(context, "text/html", "back");
+        });
+
+        Assert.Equal("back", (await FetchAsync()).Html);
+    }
+
+    [Fact]
+    public async Task A_server_that_never_answers_times_out_and_is_retried()
+    {
+        Respond(context => Task.Delay(Timeout.Infinite, context.RequestAborted));
+
+        var result = await FetchAsync();
+
+        Assert.Equal(FetchOutcome.Failed, result.Outcome);
+        Assert.Contains("too long", result.Error);
+        Assert.Equal(3, _requestCount);
+    }
+
+    [Fact]
+    public async Task A_download_that_stalls_halfway_times_out()
+    {
+        Respond(async context =>
+        {
+            await WriteAsync(context, "text/html", "<p>start");
+            await context.Response.Body.FlushAsync();
+            await Task.Delay(Timeout.Infinite, context.RequestAborted);
+        });
+
+        Assert.Contains("too long", (await FetchAsync()).Error);
+    }
+
+    [Theory]
+    [InlineData(1000, FetchOutcome.Html)]
+    [InlineData(1001, FetchOutcome.Failed)]
+    public async Task Pages_over_the_size_limit_fail(int size, FetchOutcome expected)
+    {
+        Respond(context => WriteAsync(context, "text/html", new string('a', size)));
+
+        Assert.Equal(expected, (await FetchAsync()).Outcome);
+    }
+
+    [Fact]
+    public async Task A_server_that_cannot_be_reached_fails()
+    {
+        // Windows can take a few seconds to refuse a connection, so this uses the normal timeout.
+        using var fetcher = new PageFetcher(new FetchLimits { Retries = 1 });
+
+        var result = await fetcher.FetchAsync(new Uri("http://127.0.0.1:1/"), CancellationToken.None);
+
+        Assert.Equal(FetchOutcome.Failed, result.Outcome);
+        Assert.Contains("connect", result.Error);
+    }
+
+    [Fact]
+    public async Task Stopping_the_worker_is_not_reported_as_a_failed_page()
+    {
+        Respond(context => Task.Delay(Timeout.Infinite, context.RequestAborted));
+        using var stopping = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _fetcher.FetchAsync(new Uri(_server.Urls.Single() + "/page"), stopping.Token));
+    }
+
+    private void Respond(RequestDelegate respond) => _respond = respond;
+
+    private Task<FetchResult> FetchAsync()
+    {
+        return _fetcher.FetchAsync(new Uri(_server.Urls.Single() + "/page"), CancellationToken.None);
+    }
+
+    private static async Task WriteAsync(HttpContext context, string? contentType, string body)
+    {
+        context.Response.ContentType = contentType;
+        await context.Response.Body.WriteAsync(Encoding.UTF8.GetBytes(body));
+    }
+}

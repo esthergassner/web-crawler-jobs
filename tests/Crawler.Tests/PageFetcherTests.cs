@@ -59,6 +59,37 @@ public class PageFetcherTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData("gzip")]
+    [InlineData("br")]
+    [InlineData("deflate")]
+    public async Task A_page_with_damaged_compression_fails(string compression)
+    {
+        Respond(context =>
+        {
+            context.Response.Headers.ContentEncoding = compression;
+            return WriteAsync(context, "text/html", "this text is not compressed at all");
+        });
+
+        var result = await FetchAsync();
+
+        Assert.Equal(FetchOutcome.Failed, result.Outcome);
+        Assert.Contains("damaged", result.Error);
+    }
+
+    [Fact]
+    public async Task Older_text_encodings_are_understood()
+    {
+        byte[] shalomInWindows1255 = [0xF9, 0xEC, 0xE5, 0xED];
+        Respond(async context =>
+        {
+            context.Response.ContentType = "text/html; charset=windows-1255";
+            await context.Response.Body.WriteAsync(shalomInWindows1255);
+        });
+
+        Assert.Equal("שלום", (await FetchAsync()).Html);
+    }
+
+    [Theory]
     [InlineData("application/pdf")]
     [InlineData("image/png")]
     [InlineData(null)]

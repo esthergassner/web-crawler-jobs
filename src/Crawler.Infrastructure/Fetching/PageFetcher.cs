@@ -14,6 +14,12 @@ public sealed class PageFetcher : IPageFetcher, IDisposable
     private readonly HttpClient _http;
     private readonly ResiliencePipeline _retryAndTimeout;
 
+    static PageFetcher()
+    {
+        // .NET knows older encodings, such as windows-1255 (Hebrew), only after this is registered.
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+    }
+
     public PageFetcher(FetchLimits limits)
     {
         _limits = limits;
@@ -57,10 +63,18 @@ public sealed class PageFetcher : IPageFetcher, IDisposable
             return new FetchResult(FetchOutcome.NotHtml, finalUrl);
         }
 
-        var body = await ReadBodyAsync(response, cancellationToken);
-        return body is null
-            ? new FetchResult(FetchOutcome.Failed, finalUrl, Error: "The page is too large.")
-            : new FetchResult(FetchOutcome.Html, finalUrl, Decode(body, response));
+        try
+        {
+            var body = await ReadBodyAsync(response, cancellationToken);
+            return body is null
+                ? new FetchResult(FetchOutcome.Failed, finalUrl, Error: "The page is too large.")
+                : new FetchResult(FetchOutcome.Html, finalUrl, Decode(body, response));
+        }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException)
+        {
+            // gzip and deflate report damaged data with the first exception, Brotli with the second.
+            return new FetchResult(FetchOutcome.Failed, finalUrl, Error: "The page's content is damaged.");
+        }
     }
 
     /// <summary>Returns null when the page is over the size limit.</summary>

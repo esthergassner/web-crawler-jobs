@@ -21,7 +21,7 @@ public class SiteCrawlerTests : IPageFetcher, ICrawlStore
         AddPage("/a1");
         AddPage("/b1");
 
-        Assert.Null(await CrawlAsync());
+        Assert.Null((await CrawlAsync()).FailureReason);
 
         Assert.Equal(["/", "/a", "/b", "/a1", "/b1"], Requests());
         Assert.Equal([0, 1, 1, 2, 2], _saved.Select(page => page.Depth));
@@ -58,14 +58,20 @@ public class SiteCrawlerTests : IPageFetcher, ICrawlStore
         Assert.Equal(["/", "/a", "/b"], Requests());
     }
 
-    [Fact]
-    public async Task Stops_at_the_page_limit()
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(3, false)]
+    [InlineData(4, false)]
+    public async Task Stops_at_the_page_limit_and_says_if_pages_were_left(int maxPages, bool expectedLimitReached)
     {
-        AddPage("/", Enumerable.Range(1, 20).Select(i => $"/{i}").ToArray());
+        AddPage("/", "/a", "/b", "/");
+        AddPage("/a", "/b", "/");
+        AddPage("/b", "/a");
 
-        await CrawlAsync(maxPages: 5);
+        var result = await CrawlAsync(maxPages: maxPages);
 
-        Assert.Equal(5, _saved.Count);
+        Assert.Equal(Math.Min(maxPages, 3), _saved.Count);
+        Assert.Equal(expectedLimitReached, result.PageLimitReached);
     }
 
     [Fact]
@@ -90,7 +96,7 @@ public class SiteCrawlerTests : IPageFetcher, ICrawlStore
         _site[Site + "/file.pdf"] = new FetchResult(FetchOutcome.NotHtml);
         AddPage("/ok");
 
-        Assert.Null(await CrawlAsync());
+        Assert.Null((await CrawlAsync()).FailureReason);
 
         Assert.Equal(PageStatus.Failed, Saved("/broken").Status);
         Assert.Equal("Status 404.", Saved("/broken").StatusReason);
@@ -101,7 +107,7 @@ public class SiteCrawlerTests : IPageFetcher, ICrawlStore
     [Fact]
     public async Task A_broken_starting_page_fails_the_crawl()
     {
-        var reason = await CrawlAsync();
+        var reason = (await CrawlAsync()).FailureReason;
 
         Assert.Equal("The starting page could not be crawled. Status 404.", reason);
     }
@@ -111,7 +117,7 @@ public class SiteCrawlerTests : IPageFetcher, ICrawlStore
     {
         AddRedirect("/", "https://new.com/");
 
-        var reason = await CrawlAsync();
+        var reason = (await CrawlAsync()).FailureReason;
 
         Assert.Contains("another site: https://new.com/", reason);
         Assert.Equal(["/"], Requests());
@@ -125,7 +131,7 @@ public class SiteCrawlerTests : IPageFetcher, ICrawlStore
         _site["https://www.example.com/home/a"] = Html();
         AddPage("/b");
 
-        Assert.Null(await CrawlAsync());
+        Assert.Null((await CrawlAsync()).FailureReason);
 
         Assert.Equal("https://www.example.com/home/", Saved("/").RedirectedToUrl);
         Assert.Equal(1, Saved("/").DomainLinkRatio);
@@ -156,7 +162,7 @@ public class SiteCrawlerTests : IPageFetcher, ICrawlStore
         AddRedirect("/a", Site + "/b");
         AddRedirect("/b", Site + "/a");
 
-        Assert.Null(await CrawlAsync());
+        Assert.Null((await CrawlAsync()).FailureReason);
 
         Assert.Equal(["/", "/a", "/b"], Requests());
     }
@@ -170,7 +176,7 @@ public class SiteCrawlerTests : IPageFetcher, ICrawlStore
             AddRedirect($"/r{i}", $"{Site}/r{i + 1}");
         }
 
-        Assert.Null(await CrawlAsync());
+        Assert.Null((await CrawlAsync()).FailureReason);
 
         Assert.Equal(PageStatus.Failed, Saved("/r0").Status);
         Assert.Contains("too many times", Saved("/r0").StatusReason);
@@ -206,7 +212,7 @@ public class SiteCrawlerTests : IPageFetcher, ICrawlStore
 
             _requests.Clear();
             _failAfterRequests = int.MaxValue;
-            Assert.Null(await CrawlAsync(maxPages: 9));
+            Assert.Null((await CrawlAsync(maxPages: 9)).FailureReason);
 
             Assert.Equal(expectedPages, Describe(_saved));
             Assert.Empty(_requests.Intersect(savedBeforeStopping));
@@ -237,7 +243,7 @@ public class SiteCrawlerTests : IPageFetcher, ICrawlStore
         return Task.FromResult(page);
     }
 
-    private Task<string?> CrawlAsync(int maxDepth = 2, int maxPages = 200)
+    private Task<CrawlResult> CrawlAsync(int maxDepth = 2, int maxPages = 200)
     {
         var job = new CrawlJob { Id = Guid.NewGuid(), Url = Site + "/", MaxDepth = maxDepth };
         return new SiteCrawler(this, this).CrawlAsync(job, maxPages, CancellationToken.None);

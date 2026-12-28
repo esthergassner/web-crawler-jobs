@@ -18,6 +18,7 @@ public record JobDetails(
     DateTimeOffset? StartedAt,
     DateTimeOffset? CompletedAt,
     string? FailureReason,
+    bool PageLimitReached,
     int PagesCrawled,
     int PagesFailed,
     int PagesSkipped);
@@ -39,6 +40,7 @@ public record PageNode(
     string Url,
     int Depth,
     PageStatus Status,
+    string? StatusReason,
     int InternalLinkCount,
     int TotalLinkCount,
     double DomainLinkRatio,

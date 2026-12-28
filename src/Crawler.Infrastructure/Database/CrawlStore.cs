@@ -32,14 +32,15 @@ public class CrawlStore(CrawlerDbContext db, ILogger<CrawlStore> logger) : ICraw
     /// Marks a job as Completed, or as Failed when there is a reason. Returns false, changing nothing,
     /// if the job is no longer Running, for example because it was canceled.
     /// </summary>
-    public async Task<bool> TryFinishJobAsync(Guid jobId, string? failureReason, CancellationToken cancellationToken)
+    public async Task<bool> TryFinishJobAsync(Guid jobId, CrawlResult result, CancellationToken cancellationToken)
     {
-        var status = failureReason is null ? JobStatus.Completed : JobStatus.Failed;
+        var status = result.FailureReason is null ? JobStatus.Completed : JobStatus.Failed;
         var updatedRows = await db.Jobs
             .Where(job => job.Id == jobId && job.Status == JobStatus.Running)
             .ExecuteUpdateAsync(job => job
                 .SetProperty(j => j.Status, status)
-                .SetProperty(j => j.FailureReason, failureReason)
+                .SetProperty(j => j.FailureReason, result.FailureReason)
+                .SetProperty(j => j.PageLimitReached, result.PageLimitReached)
                 .SetProperty(j => j.CompletedAt, DateTimeOffset.UtcNow), cancellationToken);
         return updatedRows == 1;
     }

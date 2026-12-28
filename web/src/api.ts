@@ -1,6 +1,50 @@
+export type JobStatus = 'Pending' | 'Running' | 'Completed' | 'Failed' | 'Canceled'
+
 export type CreateJobResponse = { jobId: string }
 
+export type Job = {
+  jobId: string
+  url: string
+  maxDepth: number
+  status: JobStatus
+  createdAt: string
+  startedAt: string | null
+  completedAt: string | null
+  failureReason: string | null
+  pageLimitReached: boolean
+  pagesCrawled: number
+  pagesFailed: number
+  pagesSkipped: number
+}
+
+export type PageNode = {
+  url: string
+  depth: number
+  status: 'Crawled' | 'Failed'
+  statusReason: string | null
+  internalLinkCount: number
+  totalLinkCount: number
+  domainLinkRatio: number
+  children: PageNode[]
+}
+
+export type JobTree = { jobId: string; root: PageNode | null }
+
 type ProblemDetails = { detail?: string; errors?: Record<string, string[]> }
+
+export class NotFoundError extends Error {}
+
+export function isFinished(job: Job) {
+  return job.status !== 'Pending' && job.status !== 'Running'
+}
+
+export function getJob(jobId: string): Promise<Job> {
+  return request(`/api/jobs/${encodeURIComponent(jobId)}`)
+}
+
+export function getTree(jobId: string): Promise<JobTree> {
+  return request(`/api/jobs/${encodeURIComponent(jobId)}/tree`)
+}
 
 export function createJob(url: string, maxDepth: number): Promise<CreateJobResponse> {
   return request('/api/jobs', {
@@ -16,7 +60,11 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   try {
     response = await fetch(path, options)
   } catch {
-    throw new Error('Could not reach the server. Check your connection and try again.')
+    throw new Error('Could not reach the server.')
+  }
+
+  if (response.status === 404) {
+    throw new NotFoundError('Not found.')
   }
 
   if (!response.ok) {
@@ -29,5 +77,5 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 async function readErrorMessage(response: Response): Promise<string> {
   const problem: ProblemDetails = await response.json().catch(() => ({}))
   const validationErrors = Object.values(problem.errors ?? {}).flat()
-  return validationErrors[0] ?? problem.detail ?? 'Something went wrong. Please try again.'
+  return validationErrors[0] ?? problem.detail ?? 'Something went wrong on the server.'
 }

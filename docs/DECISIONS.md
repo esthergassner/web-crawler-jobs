@@ -136,3 +136,10 @@ One short entry per significant choice, added when it is made.
 - **Logs:** .NET's built-in JSON format, one object per line. While a worker runs a job, every line includes the job id and message id. The API logs the same job id, so one search follows a job through both services.
 - **Why not Serilog or OpenTelemetry:** the built-in logger already does what is required.
 - **Would change if:** there were more services, or a central place to send logs and traces to.
+
+## User interface
+
+- **Choice:** React with Vite and React Router, and no other libraries. The Job Details screen asks for the job every 2 seconds until it has finished.
+- **Why polling:** the assignment accepts it, and it recovers by itself when the API is briefly unavailable. Live updates (SignalR) would need the worker to tell the API about every page.
+- **Partial results are shown:** a failed job still shows the pages found before it stopped, and a crawl cut short by the page limit says so. Otherwise the screen would suggest that the result is complete.
+- **Trade-offs:** the progress bar shows activity but no percentage, because the total isn't known until the crawl ends.

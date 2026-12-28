@@ -48,9 +48,9 @@ Our own-words checklist of the assignment. Tick an item only after seeing it wor
 
 ### React UI
 
-- [ ] R25. Start Crawl: URL, optional depth; submitting opens Job Details
-- [ ] R26. Job Details: id, status, timestamps, and progress that updates until the job ends
-- [ ] R27. Job Details: tree with each page's ratio once completed
+- [x] R25. Start Crawl: URL, optional depth; submitting opens Job Details
+- [x] R26. Job Details: id, status, timestamps, and progress that updates until the job ends
+- [x] R27. Job Details: tree with each page's ratio once completed
 - [ ] R28. History: previous jobs with status and times; clicking one opens it
 - [ ] R29. Clear loading and error states
 

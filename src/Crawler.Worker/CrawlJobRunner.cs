@@ -25,7 +25,7 @@ public class CrawlJobRunner(
 
         // The count is in the database because an attempt that crashes the worker can't report anything.
         if (job.Attempts >= settings.MaxAttempts
-            && await store.TryFinishJobAsync(jobId, $"The crawl stopped unexpectedly {job.Attempts} times.", stopping))
+            && await store.TryFinishJobAsync(jobId, GaveUp(job.Attempts), stopping))
         {
             logger.LogError("Gave up on job {JobId} after {Attempts} attempts", jobId, job.Attempts);
             return RunResult.TooManyAttempts;
@@ -38,17 +38,19 @@ public class CrawlJobRunner(
         }
 
         logger.LogInformation("Started job {JobId} for {Url}", jobId, job.Url);
-        var failureReason = await CrawlWithTimeLimitAsync(job, stopping);
+        var result = await CrawlWithTimeLimitAsync(job, stopping);
 
-        if (await store.TryFinishJobAsync(jobId, failureReason, stopping))
+        if (await store.TryFinishJobAsync(jobId, result, stopping))
         {
-            logger.LogInformation("Finished job {JobId}. Failure reason: {FailureReason}", jobId, failureReason ?? "none");
+            logger.LogInformation("Finished job {JobId}. Failure reason: {FailureReason}", jobId, result.FailureReason ?? "none");
         }
 
         return RunResult.Finished;
     }
 
-    private async Task<string?> CrawlWithTimeLimitAsync(CrawlJob job, CancellationToken stopping)
+    private static CrawlResult GaveUp(int attempts) => new($"The crawl stopped unexpectedly {attempts} times.");
+
+    private async Task<CrawlResult> CrawlWithTimeLimitAsync(CrawlJob job, CancellationToken stopping)
     {
         using var timeLimit = CancellationTokenSource.CreateLinkedTokenSource(stopping);
         timeLimit.CancelAfter(settings.TimeLimit);
@@ -58,7 +60,7 @@ public class CrawlJobRunner(
         }
         catch (OperationCanceledException) when (!stopping.IsCancellationRequested)
         {
-            return $"The crawl took longer than {settings.TimeLimit.TotalMinutes:0} minutes.";
+            return new CrawlResult($"The crawl took longer than {settings.TimeLimit.TotalMinutes:0} minutes.");
         }
     }
 }

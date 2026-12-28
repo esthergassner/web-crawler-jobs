@@ -22,6 +22,7 @@ public static class PageTree
             page.RedirectedToUrl ?? page.Url,
             page.Depth,
             page.Status,
+            page.StatusReason,
             page.InternalLinkCount,
             page.TotalLinkCount,
             page.DomainLinkRatio,

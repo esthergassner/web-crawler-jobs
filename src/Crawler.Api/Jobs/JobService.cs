@@ -53,6 +53,7 @@ public class JobService(CrawlerDbContext db, CrawlRequestPublisher publisher, IL
                 job.StartedAt,
                 job.CompletedAt,
                 job.FailureReason,
+                job.PageLimitReached,
                 db.Pages.Count(page => page.JobId == job.Id && page.Status == PageStatus.Crawled),
                 db.Pages.Count(page => page.JobId == job.Id && page.Status == PageStatus.Failed),
                 db.Pages.Count(page => page.JobId == job.Id && page.Status == PageStatus.Skipped)))

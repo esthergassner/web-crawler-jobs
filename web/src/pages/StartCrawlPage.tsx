@@ -33,7 +33,10 @@ export function StartCrawlPage() {
           Website address
           <input
             value={url}
-            onChange={(event) => setUrl(event.target.value)}
+            onChange={(event) => {
+              setUrl(event.target.value)
+              setError(undefined)
+            }}
             placeholder="https://example.com"
             autoFocus
           />

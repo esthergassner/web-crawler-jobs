@@ -42,6 +42,9 @@ namespace Crawler.Infrastructure.Database.Migrations
                     b.Property<int>("MaxDepth")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("PageLimitReached")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTimeOffset?>("StartedAt")
                         .HasColumnType("timestamp with time zone");
 

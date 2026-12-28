@@ -11,8 +11,8 @@ public class SiteCrawler(IPageFetcher fetcher, ICrawlStore store)
 
     private record PageToVisit(string Url, int Depth, long? ParentPageId);
 
-    /// <summary>Returns null on success, or the reason why the starting page couldn't be crawled.</summary>
-    public async Task<string?> CrawlAsync(CrawlJob job, int maxPages, CancellationToken cancellationToken)
+    /// <summary>The crawl fails only if the starting page can't be crawled.</summary>
+    public async Task<CrawlResult> CrawlAsync(CrawlJob job, int maxPages, CancellationToken cancellationToken)
     {
         var startUrl = new Uri(job.Url);
         var savedPages = (await store.LoadPagesAsync(job.Id, cancellationToken)).ToDictionary(page => page.Url);
@@ -44,7 +44,7 @@ public class SiteCrawler(IPageFetcher fetcher, ICrawlStore store)
             var isStartingPage = next.ParentPageId is null;
             if (isStartingPage && page.Status != PageStatus.Crawled)
             {
-                return $"The starting page could not be crawled. {page.StatusReason}";
+                return new CrawlResult($"The starting page could not be crawled. {page.StatusReason}");
             }
 
             if (page.Depth < job.MaxDepth)
@@ -53,7 +53,8 @@ public class SiteCrawler(IPageFetcher fetcher, ICrawlStore store)
             }
         }
 
-        return null;
+        var pagesAreLeft = toVisit.Any(next => !visited.Contains(next.Url));
+        return new CrawlResult(PageLimitReached: pagesAreLeft);
     }
 
     private static void AddInternalLinks(CrawledPage page, Queue<PageToVisit> toVisit)

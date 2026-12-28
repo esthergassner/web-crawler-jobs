@@ -88,3 +88,63 @@ button:disabled {
   margin: 0;
   color: var(--error);
 }
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1.5rem;
+}
+
+dt {
+  color: var(--muted);
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+progress {
+  width: 100%;
+}
+
+.status {
+  font-weight: 600;
+}
+
+.status-completed {
+  color: #1a7f37;
+}
+
+.status-failed {
+  color: var(--error);
+}
+
+.notice {
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid #bf8700;
+  background: #fff8c5;
+}
+
+.tree,
+.tree ul {
+  margin: 0;
+  padding-left: 1.25rem;
+  list-style: none;
+}
+
+.tree {
+  padding-left: 0;
+}
+
+/* Lines up pages that have no arrow with those that do. */
+.tree li > .page-row {
+  padding-left: 1.1rem;
+}
+
+.page-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  overflow-wrap: anywhere;
+}

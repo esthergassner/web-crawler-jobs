@@ -20,6 +20,9 @@ public class CrawlJob
     public DateTimeOffset? CompletedAt { get; set; }
     public string? FailureReason { get; set; }
 
+    /// <summary>True if the crawl stopped at the page limit with pages still left to visit.</summary>
+    public bool PageLimitReached { get; set; }
+
     /// <summary>How many times a worker has started this job.</summary>
     public int Attempts { get; set; }
 }

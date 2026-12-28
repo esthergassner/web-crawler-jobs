@@ -152,3 +152,4 @@ One short entry per significant choice, added when it is made.
 - **Why:** entering `http://rabbitmq:15672` made the crawler visit our own RabbitMQ. On a public server, anyone could explore the internal network that way (SSRF).
 - **Alternative:** checking the URL when a job is created. That misses public names that lead to a private address, and names that change after the check.
 - **Trade-offs:** crawling a site on your own computer needs the setting. A site with both public and private addresses is refused. The list of ranges is our own, because .NET doesn't have one. If the worker is set up to use a web proxy, the check sees the proxy's address and not the website's.
+- **The message says that the address is private.** This reveals whether an internal name exists, though not what is there. It is clearer for someone who enters `localhost` by accident. On a public server we would show "Could not connect" and put the real reason only in the logs.

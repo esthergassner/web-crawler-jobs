@@ -170,7 +170,7 @@ public sealed class PageFetcher : IPageFetcher, IDisposable
     {
         HttpRequestException { StatusCode: { } status } => $"The server answered with status {(int)status}.",
         { InnerException: PrivateAddressException } =>
-            "It is on a private or local network, which is blocked unless ALLOW_PRIVATE_ADDRESSES is on.",
+            "It is on a private or local network, which this crawler doesn't visit.",
         TimeoutRejectedException => "The server took too long to answer.",
         _ => "Could not connect to the server.",
     };

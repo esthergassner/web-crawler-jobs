@@ -47,6 +47,8 @@ You need the .NET 8 SDK, and Docker has to be running: some tests start a real P
 dotnet test
 ```
 
+GitHub Actions runs all tests and builds the UI on every push.
+
 There are fast tests of the rules (URL normalization, link extraction, the ratio, crawl order, redirects), and integration tests. The main integration test starts the real API and worker, crawls the small website in `tests/Crawler.Tests/Site`, and compares the whole tree and every ratio with the expected result.
 
 ## Design

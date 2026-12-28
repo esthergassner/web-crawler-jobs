@@ -142,7 +142,7 @@ One short entry per significant choice, added when it is made.
 - **Partial results are shown:** a failed job still shows the pages found before it stopped, and a crawl cut short by the page limit says so. Otherwise the screen would suggest that the result is complete.
 - **Trade-offs:** the progress bar shows activity but no percentage, because the total isn't known until the crawl ends.
 - **One address for the UI and API:** nginx serves the UI and passes `/api` on to the API, so no cross-site (CORS) settings are needed.
-- **History refreshes on request,** with a button, not by itself. Job Details is the screen for following a running job.
+- **History refreshes every 2 seconds while a job on the screen is unfinished.** At first it had a Refresh button, but trying it showed that a finished job then looks stuck.
 
 ## Blocking private and local addresses
 

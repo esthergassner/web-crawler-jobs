@@ -81,7 +81,7 @@ Our own-words checklist of the assignment. Tick an item only after seeing it wor
 ## Optional / bonus
 
 - [x] O1. Cancel a job
-- [ ] O2. GitHub Actions: build and test
+- [x] O2. GitHub Actions: build and test
 - [ ] O3. Live updates instead of polling (stretch)
 
 ## Submission rules

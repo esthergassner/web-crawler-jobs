@@ -38,7 +38,7 @@ type ProblemDetails = { detail?: string; errors?: Record<string, string[]> }
 
 export class NotFoundError extends Error {}
 
-export function isFinished(job: Job) {
+export function isFinished(job: Pick<Job, 'status'>) {
   return job.status !== 'Pending' && job.status !== 'Running'
 }
 

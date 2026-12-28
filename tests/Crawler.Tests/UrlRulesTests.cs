@@ -32,6 +32,18 @@ public class UrlRulesTests
     [InlineData("https://example.com:443/about", "https://example.com/about")]
     [InlineData("http://example.com:8080/about", "http://example.com:8080/about")]
     [InlineData("https://example.com", "https://example.com/")]
+    [InlineData("https://example.com./about", "https://example.com/about")]
+    [InlineData("https://bücher.de/a", "https://xn--bcher-kva.de/a")]
+    [InlineData("/about?", "https://example.com/about")]
+    [InlineData("/a/./b/../c", "https://example.com/a/c")]
+    [InlineData("/a b", "https://example.com/a%20b")]
+    [InlineData("/café", "https://example.com/caf%C3%A9")]
+    [InlineData("/%7Euser", "https://example.com/~user")]
+    [InlineData("/a%2fb", "https://example.com/a%2Fb")]
+    [InlineData("/ab\n  out", "https://example.com/ab%20%20out")]
+    [InlineData("/ab\r\n\tout", "https://example.com/about")]
+    [InlineData("\\about", "https://example.com/about")]
+    [InlineData("https://[::1]:8080/a", "https://[::1]:8080/a")]
     public void Different_spellings_of_an_address_become_one(string link, string expected)
     {
         Assert.Equal(expected, UrlRules.Normalize(link, Page));
@@ -43,9 +55,31 @@ public class UrlRulesTests
     [InlineData("javascript:void(0)")]
     [InlineData("ftp://example.com/file")]
     [InlineData("http://")]
+    [InlineData("//")]
+    [InlineData("http://./")]
+    [InlineData("https://exa mple.com/")]
+    [InlineData("https://example.com:99999/")]
+    [InlineData("data:text/html,hello")]
+    [InlineData("file:///etc/hosts")]
     public void Links_that_are_not_web_addresses_are_ignored(string link)
     {
         Assert.Null(UrlRules.Normalize(link, Page));
+    }
+
+    [Theory]
+    [InlineData("/x?b=2&a=1", "https://example.com/x?b=2&a=1")]
+    [InlineData("/x?next=http://other.com/%23y", "https://example.com/x?next=http://other.com/%23y")]
+    public void Query_strings_are_kept(string link, string expected)
+    {
+        Assert.Equal(expected, UrlRules.Normalize(link, Page));
+    }
+
+    [Theory]
+    [InlineData("https://user:secret@example.com/a")]
+    [InlineData("https://user@example.com/a")]
+    public void Sign_in_details_are_never_kept(string link)
+    {
+        Assert.Equal("https://example.com/a", UrlRules.Normalize(link, Page));
     }
 
     [Fact]
@@ -69,9 +103,17 @@ public class UrlRulesTests
     [InlineData("http://www.example.com/a", true)]
     [InlineData("https://blog.example.com/a", false)]
     [InlineData("https://notexample.com/a", false)]
+    [InlineData("https://example.com.evil.com/a", false)]
+    [InlineData("https://example.org/a", false)]
     public void Only_the_www_prefix_is_ignored_when_comparing_sites(string url, bool expected)
     {
         Assert.Equal(expected, UrlRules.IsSameSite(new Uri(url), Page));
         Assert.Equal(expected, UrlRules.IsSameSite(new Uri(url), new Uri("https://www.example.com")));
+    }
+
+    [Fact]
+    public void International_names_match_their_encoded_form()
+    {
+        Assert.True(UrlRules.IsSameSite(new Uri("https://bücher.de"), new Uri("https://www.xn--bcher-kva.de")));
     }
 }

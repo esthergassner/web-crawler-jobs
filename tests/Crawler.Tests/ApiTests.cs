@@ -12,6 +12,7 @@ namespace Crawler.Tests;
 public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
 {
     private const string Home = "https://example.com/";
+    private static readonly TimeSpan StreamTimeout = TimeSpan.FromSeconds(20);
 
     [Fact]
     public async Task Creating_a_job_saves_it_and_queues_a_message()
@@ -109,6 +110,7 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     [Theory]
     [InlineData("")]
     [InlineData("/tree")]
+    [InlineData("/events")]
     public async Task An_unknown_job_is_not_found(string path)
     {
         var response = await api.Client.GetAsync($"/api/jobs/{Guid.NewGuid()}{path}");
@@ -205,6 +207,40 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task A_finished_job_is_sent_once_and_the_stream_ends()
+    {
+        var jobId = await AddJobAsync(DateTimeOffset.UtcNow);
+        await api.Client.PostAsync($"/api/jobs/{jobId}/cancel", null);
+
+        var response = await api.Client.GetAsync($"/api/jobs/{jobId}/events").WaitAsync(StreamTimeout);
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal("text/event-stream", response.Content.Headers.ContentType!.MediaType);
+        var sentJob = Assert.Single(body.Split("\n\n", StringSplitOptions.RemoveEmptyEntries));
+        Assert.Equal($"data: {await api.Client.GetStringAsync($"/api/jobs/{jobId}")}", sentJob);
+    }
+
+    [Fact]
+    public async Task Changes_are_sent_while_connected_until_the_job_finishes()
+    {
+        var jobId = await AddJobAsync(DateTimeOffset.UtcNow);
+        using var timeout = new CancellationTokenSource(StreamTimeout);
+        await using var stream = await api.Client.GetStreamAsync($"/api/jobs/{jobId}/events", timeout.Token);
+        using var reader = new StreamReader(stream);
+
+        var first = await ReadEventAsync(reader, timeout.Token);
+        await AddPageAsync(jobId, Home, null, 0);
+        var second = await ReadEventAsync(reader, timeout.Token);
+        await api.Client.PostAsync($"/api/jobs/{jobId}/cancel", null);
+        var third = await ReadEventAsync(reader, timeout.Token);
+
+        Assert.Equal("Pending", first.GetProperty("status").GetString());
+        Assert.Equal(1, second.GetProperty("pagesCrawled").GetInt32());
+        Assert.Equal("Canceled", third.GetProperty("status").GetString());
+        Assert.Null(await reader.ReadLineAsync(timeout.Token));
+    }
+
+    [Fact]
     public async Task History_is_paged_with_the_newest_job_first()
     {
         // Dates in the future keep these jobs ahead of any that other tests create.
@@ -237,6 +273,13 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         var response = await api.Client.GetAsync(path);
         response.EnsureSuccessStatusCode();
         return await ReadAsync(response);
+    }
+
+    private static async Task<JsonElement> ReadEventAsync(StreamReader reader, CancellationToken cancellationToken)
+    {
+        var data = await reader.ReadLineAsync(cancellationToken);
+        await reader.ReadLineAsync(cancellationToken); // An empty line ends each event.
+        return JsonSerializer.Deserialize<JsonElement>(data!["data: ".Length..]);
     }
 
     private static Task<JsonElement> ReadAsync(HttpResponseMessage response)

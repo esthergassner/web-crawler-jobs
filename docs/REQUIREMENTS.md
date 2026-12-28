@@ -82,7 +82,7 @@ Our own-words checklist of the assignment. Tick an item only after seeing it wor
 
 - [x] O1. Cancel a job
 - [x] O2. GitHub Actions: build and test
-- [ ] O3. Live updates instead of polling (stretch). Not merged on purpose; a working version is in [pull request 2](https://github.com/esthergassner/web-crawler-jobs/pull/2)
+- [x] O3. Live updates instead of polling (stretch)
 
 ## Submission rules
 

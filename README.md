@@ -65,7 +65,7 @@ flowchart LR
 
 1. The API saves a job as Pending together with its message, and returns the job id straight away. A background task in the API then puts the message on the queue (an *outbox*).
 2. A worker takes the message and crawls the site level by level, saving each page as it goes.
-3. The UI asks the API for progress every 2 seconds, then shows the tree.
+3. The UI keeps a connection to the API open and receives live progress (server-sent events), then shows the tree.
 
 The API and workers share only the queue and the database, so either can restart without breaking the other.
 
@@ -84,6 +84,7 @@ The API and workers share only the queue and the database, so either can restart
 | `POST /api/jobs` with `{ "url": "https://example.com", "maxDepth": 2 }` | `202` and `{ "jobId": "…" }`. `maxDepth` is optional, 0 to 5 |
 | `GET /api/jobs/{id}` | Status, times, failure reason and page counts |
 | `POST /api/jobs/{id}/cancel` | `204`, `409` if the job has already finished, or `404` if it doesn't exist |
+| `GET /api/jobs/{id}/events` | Live updates (server-sent events): the same JSON as `GET /api/jobs/{id}`, now and after each change, until the job has finished |
 | `GET /api/jobs/{id}/tree` | The pages as a tree |
 | `GET /api/jobs?page=1&pageSize=20` | History, newest first |
 
@@ -156,7 +157,7 @@ A status such as 404 is not retried, because it won't change. One broken page do
 
 **Cut:**
 
-- **Live updates:** checking every 2 seconds is enough, and simpler. A working version is in [pull request 2](https://github.com/esthergassner/web-crawler-jobs/pull/2), which explains why I didn't merge it.
+- **Progress events from the worker:** the browser gets live updates, but the API finds the changes by checking the database every half second. Having the worker publish them would avoid that, with more parts to build and test.
 - **Reading `robots.txt`, pages built by JavaScript, and sign-in:** not required, and each would take real time.
 
 **Next, with more time:**

@@ -46,6 +46,11 @@ export function getJob(jobId: string): Promise<Job> {
   return request(`/api/jobs/${encodeURIComponent(jobId)}`)
 }
 
+/** Opens a connection on which the server sends the job each time it changes. The caller must close it. */
+export function openJobEvents(jobId: string): EventSource {
+  return new EventSource(`/api/jobs/${encodeURIComponent(jobId)}/events`)
+}
+
 export function listJobs(page: number, pageSize: number): Promise<JobList> {
   return request(`/api/jobs?page=${page}&pageSize=${pageSize}`)
 }

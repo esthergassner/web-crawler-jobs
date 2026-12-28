@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -5,7 +6,6 @@ using Crawler.Domain;
 using Crawler.Infrastructure.Messaging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -17,7 +17,7 @@ namespace Crawler.Tests;
 public class WorkerTests(ApiFixture api) : IClassFixture<ApiFixture>
 {
     [Fact]
-    public async Task A_job_created_through_the_api_is_crawled_by_the_worker()
+    public async Task The_html_files_in_the_Site_folder_are_crawled_into_the_right_tree()
     {
         await using var site = await StartSiteAsync();
         await using var worker = api.StartWorker();
@@ -27,9 +27,29 @@ public class WorkerTests(ApiFixture api) : IClassFixture<ApiFixture>
         var tree = await api.Client.GetFromJsonAsync<JsonElement>($"/api/jobs/{jobId}/tree");
 
         Assert.Equal("Completed", job.GetProperty("status").GetString());
-        Assert.Equal(2, job.GetProperty("pagesCrawled").GetInt32());
-        Assert.Equal(0.5, tree.GetProperty("root").GetProperty("domainLinkRatio").GetDouble());
-        Assert.EndsWith("/about", tree.GetProperty("root").GetProperty("children")[0].GetProperty("url").GetString());
+        Assert.Equal(5, job.GetProperty("pagesCrawled").GetInt32());
+        Assert.Equal(1, job.GetProperty("pagesFailed").GetInt32());
+        Assert.Equal(1, job.GetProperty("pagesSkipped").GetInt32());
+
+        string[] expectedTree =
+        [
+            "/ 4/5 0.80 Crawled",
+            "  /about.html 2/2 1.00 Crawled",
+            "    /team/ada.html 2/3 0.67 Crawled",
+            "  /products/ 2/2 1.00 Crawled",
+            "    /products/widget.html 0/0 0.00 Crawled",
+            "  /missing.html 0/0 0.00 Failed",
+        ];
+        Assert.Equal(expectedTree, Describe(tree.GetProperty("root")));
+    }
+
+    [Fact]
+    public async Task The_worker_reports_that_it_is_healthy()
+    {
+        await using var worker = api.StartWorker();
+        var client = worker.CreateClient();
+
+        await WaitForAsync(async () => (await client.GetAsync("/health")).IsSuccessStatusCode ? client : null);
     }
 
     [Theory]
@@ -142,14 +162,28 @@ public class WorkerTests(ApiFixture api) : IClassFixture<ApiFixture>
 
     private static async Task<WebApplication> StartSiteAsync()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            WebRootPath = Path.Combine(AppContext.BaseDirectory, "Site"),
+        });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
         var site = builder.Build();
-        site.MapGet("/", () => Results.Text("<a href='/about'></a><a href='https://other.com'></a>", "text/html"));
-        site.MapGet("/about", () => Results.Text("<a href='/'></a>", "text/html"));
+        site.UseDefaultFiles();
+        site.UseStaticFiles();
         await site.StartAsync();
         return site;
+    }
+
+    private static IEnumerable<string> Describe(JsonElement node, string indent = "")
+    {
+        var path = new Uri(node.GetProperty("url").GetString()!).AbsolutePath;
+        var links = $"{node.GetProperty("internalLinkCount")}/{node.GetProperty("totalLinkCount")}";
+        var ratio = node.GetProperty("domainLinkRatio").GetDouble().ToString("0.00", CultureInfo.InvariantCulture);
+        var children = node.GetProperty("children").EnumerateArray();
+        return children
+            .SelectMany(child => Describe(child, indent + "  "))
+            .Prepend($"{indent}{path} {links} {ratio} {node.GetProperty("status")}");
     }
 
     private async Task<Guid> CreateJobAsync(string url)

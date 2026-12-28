@@ -128,3 +128,10 @@ One short entry per significant choice, added when it is made.
 - **Why:** there is no separate "where was I" record to keep correct. The saved pages are the record.
 - **Tested** by interrupting a small crawl at every possible point and comparing each result with an uninterrupted crawl.
 - **Trade-offs:** pages that failed before the interruption aren't tried again.
+
+## Health checks and logs
+
+- **Health:** `/health` on the API checks the database and RabbitMQ. On a worker it checks the database and that the worker is really listening, because it can be connected to RabbitMQ and still receive nothing.
+- **Logs:** .NET's built-in JSON format, one object per line. While a worker runs a job, every line includes the job id and message id. The API logs the same job id, so one search follows a job through both services.
+- **Why not Serilog or OpenTelemetry:** the built-in logger already does what is required.
+- **Would change if:** there were more services, or a central place to send logs and traces to.

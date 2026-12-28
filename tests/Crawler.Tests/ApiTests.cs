@@ -82,6 +82,18 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.NotNull(job.CompletedAt);
     }
 
+    [Fact]
+    public async Task Health_depends_on_reaching_rabbitmq_and_the_database()
+    {
+        await using var apiWithoutRabbitMq = api.StartApi("amqp://guest:guest@localhost:1");
+
+        var healthy = await api.Client.GetAsync("/health");
+        var unhealthy = await apiWithoutRabbitMq.CreateClient().GetAsync("/health");
+
+        Assert.Equal(HttpStatusCode.OK, healthy.StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, unhealthy.StatusCode);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("/tree")]

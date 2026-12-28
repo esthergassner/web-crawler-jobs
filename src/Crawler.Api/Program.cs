@@ -10,6 +10,9 @@ builder.Services.AddCrawlerDatabase(builder.Configuration);
 builder.Services.AddCrawlerMessaging(builder.Configuration);
 builder.Services.AddScoped<JobService>();
 builder.Services.AddProblemDetails();
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database", timeout: TimeSpan.FromSeconds(5))
+    .AddCheck<RabbitMqHealthCheck>("rabbitmq", timeout: TimeSpan.FromSeconds(5));
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
@@ -23,6 +26,7 @@ var app = builder.Build();
 // Turns unexpected errors into a plain JSON error without internal details.
 app.UseExceptionHandler();
 app.MapControllers();
+app.MapHealthChecks("/health");
 
 await using (var scope = app.Services.CreateAsyncScope())
 {

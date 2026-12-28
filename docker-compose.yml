@@ -41,6 +41,11 @@ services:
       ConnectionStrings__RabbitMq: amqp://crawler:${RABBITMQ_PASSWORD}@rabbitmq:5672
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"
+    healthcheck: &health
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 10s
+      retries: 10
     depends_on:
       db:
         condition: service_healthy
@@ -58,9 +63,11 @@ services:
       replicas: 2
     # Stops an unusual page from using all of the computer's memory.
     mem_limit: 1g
+    healthcheck: *health
     depends_on:
-      # The API creates the database tables.
-      - api
+      # The API creates the database tables before it becomes healthy.
+      api:
+        condition: service_healthy
     restart: on-failure
 
 volumes:

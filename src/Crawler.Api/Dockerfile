@@ -12,6 +12,8 @@ COPY src/ src/
 RUN dotnet publish src/Crawler.Api -c Release -o /app --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0
+# Used by the health check in docker-compose.yml.
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app .
 # A user without administrator rights, provided by the image.

@@ -1,11 +1,12 @@
 using Crawler.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace Crawler.Infrastructure.Database;
 
 /// <summary>What the worker reads and writes while it runs a job.</summary>
-public class CrawlStore(CrawlerDbContext db) : ICrawlStore
+public class CrawlStore(CrawlerDbContext db, ILogger<CrawlStore> logger) : ICrawlStore
 {
     public Task<CrawlJob?> FindJobAsync(Guid jobId, CancellationToken cancellationToken)
     {
@@ -57,6 +58,9 @@ public class CrawlStore(CrawlerDbContext db) : ICrawlStore
         {
             // The page and its links are saved together or not at all.
             await db.SaveChangesAsync(cancellationToken);
+            logger.LogInformation(
+                "Saved page {Url} at depth {Depth} as {PageStatus}. {StatusReason}",
+                page.Url, page.Depth, page.Status, page.StatusReason);
             return page;
         }
         catch (DbUpdateException error) when (IsDuplicate(error))

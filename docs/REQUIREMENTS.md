@@ -58,9 +58,9 @@ Our own-words checklist of the assignment. Tick an item only after seeing it wor
 
 - [x] R30. Unit tests for URL normalization (including relative links and fragments)
 - [x] R31. Unit tests for the ratio calculation
-- [ ] R32. An integration-style test using local HTML files (recommended)
-- [ ] R33. Structured logs that include the job id or a correlation id
-- [ ] R34. Health endpoints on the API and the worker
+- [x] R32. An integration-style test using local HTML files (recommended)
+- [x] R33. Structured logs that include the job id or a correlation id
+- [x] R34. Health endpoints on the API and the worker
 - [ ] R35. API, domain and infrastructure code are kept apart, with clear names, small methods and clear error handling
 
 ### Delivery

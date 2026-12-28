@@ -14,6 +14,8 @@ public class CrawlQueueListener(
 {
     private static readonly TimeSpan ReconnectDelay = TimeSpan.FromSeconds(5);
 
+    public bool IsListening { get; private set; }
+
     protected override async Task ExecuteAsync(CancellationToken stopping)
     {
         while (!stopping.IsCancellationRequested)
@@ -53,7 +55,9 @@ public class CrawlQueueListener(
         await channel.BasicConsumeAsync(CrawlQueues.Main, autoAck: false, consumer, stopping);
         logger.LogInformation("Listening for crawl jobs");
 
+        IsListening = true;
         await WaitUntilCanceledAsync(listening.Token);
+        IsListening = false;
         stopping.ThrowIfCancellationRequested();
     }
 
@@ -93,6 +97,8 @@ public class CrawlQueueListener(
             return false;
         }
 
+        // Adds these ids to every log line written while the job runs.
+        using var logScope = logger.BeginScope("Job {JobId}, message {MessageId}", message.JobId, message.MessageId);
         try
         {
             var result = await RunJobAsync(message.JobId, cancellationToken);

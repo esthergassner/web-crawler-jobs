@@ -211,7 +211,7 @@ public class CrawlJobRunnerTests(DatabaseFixture database) : IClassFixture<Datab
     private async Task<RunResult> RunAsync(Guid jobId, CrawlSettings? settings = null, CancellationToken stopping = default)
     {
         await using var db = database.CreateContext();
-        var store = new CrawlStore(db);
+        var store = new CrawlStore(db, NullLogger<CrawlStore>.Instance);
         var runner = new CrawlJobRunner(
             store, new SiteCrawler(this, store), settings ?? new CrawlSettings(), NullLogger<CrawlJobRunner>.Instance);
         return await runner.RunAsync(jobId, stopping);

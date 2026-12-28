@@ -14,8 +14,16 @@ builder.Services.AddScoped<CrawlStore>();
 builder.Services.AddScoped<ICrawlStore>(services => services.GetRequiredService<CrawlStore>());
 builder.Services.AddScoped<SiteCrawler>();
 builder.Services.AddScoped<CrawlJobRunner>();
-builder.Services.AddHostedService<CrawlQueueListener>();
+
+// Registered on its own as well, so that the health check can ask it whether it is listening.
+builder.Services.AddSingleton<CrawlQueueListener>();
+builder.Services.AddHostedService(services => services.GetRequiredService<CrawlQueueListener>());
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database", timeout: TimeSpan.FromSeconds(5))
+    .AddCheck<ListenerHealthCheck>("queue listener");
 
 var app = builder.Build();
+
+app.MapHealthChecks("/health");
 
 app.Run();

@@ -1,0 +1,68 @@
+name: web-crawler-jobs
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: crawler
+      POSTGRES_USER: crawler
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # Checking over the network avoids a false "ready" while PostgreSQL is still setting itself up.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "crawler"]
+      interval: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    # RabbitMQ stores its data under this name, so it has to stay the same.
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: crawler
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Copy .env.example to .env first}
+    ports:
+      - "127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: src/Crawler.Api/Dockerfile
+    environment: &connections
+      ConnectionStrings__Database: Host=db;Database=crawler;Username=crawler;Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__RabbitMq: amqp://crawler:${RABBITMQ_PASSWORD}@rabbitmq:5672
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: on-failure
+
+  worker:
+    build:
+      context: .
+      dockerfile: src/Crawler.Worker/Dockerfile
+    environment: *connections
+    # Each worker runs one job at a time. Raise this to run more jobs at once.
+    deploy:
+      replicas: 2
+    # Stops an unusual page from using all of the computer's memory.
+    mem_limit: 1g
+    depends_on:
+      # The API creates the database tables.
+      - api
+    restart: on-failure
+
+volumes:
+  db-data:
+  rabbitmq-data:

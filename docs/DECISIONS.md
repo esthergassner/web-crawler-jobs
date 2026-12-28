@@ -105,3 +105,11 @@ One short entry per significant choice, added when it is made.
 - **Why:** if the worker or RabbitMQ stops during a crawl, the message is delivered again and the job finishes. Tested by killing the worker and by restarting RabbitMQ during a crawl.
 - **Losing the connection stops the crawl:** RabbitMQ will deliver the message again, so carrying on would do the work twice.
 - **Trade-offs:** one worker runs one job at a time, so other jobs wait. Starting more workers fixes that without a code change.
+
+## Running with Docker Compose
+
+- **Two workers by default:** each runs one job at a time, so a second user doesn't have to wait. More can be added with one number.
+- **Crawling one page at a time is fast enough:** a 200-page crawl of a real site took about 10 seconds. A slower site would take longer. We would download several pages at once if typical crawls took minutes.
+- **Each worker is limited to 1 GB of memory:** a small page built to be hostile made the HTML parser use 4 GB. The limit protects the rest of the computer.
+- **Passwords come from a `.env` file that isn't committed.** The database can't be reached from outside Docker, and the other ports only from the same computer.
+- **Seen on a real site:** one test site redirects some `https` pages to `http`, so 2 of its 151 pages were crawled once under each. This follows from treating the two as separate pages.

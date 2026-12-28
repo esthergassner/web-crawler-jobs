@@ -65,7 +65,7 @@ Our own-words checklist of the assignment. Tick an item only after seeing it wor
 
 ### Delivery
 
-- [ ] R36. `docker-compose.yml` runs the API, worker, database and broker
+- [x] R36. `docker-compose.yml` runs the API, worker, database and broker
 - [ ] R37. README: how to run locally
 - [ ] R38. README: main architecture choices, assumptions, trade-offs and known limitations
 - [ ] R39. README: message schema, idempotency, retry policy (what counts as transient) and dead-letter handling

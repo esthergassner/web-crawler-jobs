@@ -1,0 +1,9 @@
+.git
+.vs
+.vscode
+.env
+*.local.md
+**/bin
+**/obj
+**/node_modules
+**/dist

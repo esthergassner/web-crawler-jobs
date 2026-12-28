@@ -63,6 +63,22 @@ public class WorkerTests(ApiFixture api) : IClassFixture<ApiFixture>
         await channel.QueuePurgeAsync(CrawlQueues.Dead);
     }
 
+    [Fact]
+    public async Task The_worker_listens_again_after_its_queue_is_deleted()
+    {
+        await using var site = await StartSiteAsync();
+        await using var worker = api.StartWorker();
+        await WaitUntilFinishedAsync(await CreateJobAsync(site.Urls.Single()));
+        await using var connection = await api.ConnectToRabbitMqAsync();
+        await using var channel = await connection.CreateChannelAsync();
+
+        await channel.QueueDeleteAsync(CrawlQueues.Main);
+
+        // Creating a job also creates the queue again.
+        var job = await WaitUntilFinishedAsync(await CreateJobAsync(site.Urls.Single()));
+        Assert.Equal("Completed", job.GetProperty("status").GetString());
+    }
+
     private static async Task<WebApplication> StartSiteAsync()
     {
         var builder = WebApplication.CreateBuilder();

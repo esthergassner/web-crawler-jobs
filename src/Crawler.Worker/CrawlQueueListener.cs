@@ -18,7 +18,7 @@ public class CrawlQueueListener(
             try
             {
                 await ListenUntilDisconnectedAsync(stopping);
-                logger.LogWarning("Lost the connection to RabbitMQ");
+                logger.LogWarning("Lost the connection to RabbitMQ or its queue");
             }
             catch (Exception error) when (!stopping.IsCancellationRequested)
             {
@@ -44,6 +44,9 @@ public class CrawlQueueListener(
 
         var consumer = new AsyncEventingBasicConsumer(channel);
         consumer.ReceivedAsync += (_, delivery) => HandleAsync(channel, delivery, listening.Token);
+
+        // RabbitMQ can stop sending while the connection stays open, for example if the queue is deleted.
+        consumer.UnregisteredAsync += (_, _) => listening.CancelAsync();
         await channel.BasicConsumeAsync(CrawlQueues.Main, autoAck: false, consumer, stopping);
         logger.LogInformation("Listening for crawl jobs");
 

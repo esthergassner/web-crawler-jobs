@@ -47,6 +47,11 @@ public class ApiFixture : IAsyncLifetime
         return new ConnectionFactory { Uri = new Uri(_rabbitMq.GetConnectionString()) }.CreateConnectionAsync();
     }
 
+    public Task CloseAllRabbitMqConnectionsAsync()
+    {
+        return _rabbitMq.ExecAsync(["rabbitmqctl", "close_all_connections", "test"]);
+    }
+
     public async Task InitializeAsync()
     {
         await Task.WhenAll(_database.InitializeAsync(), _rabbitMq.StartAsync());

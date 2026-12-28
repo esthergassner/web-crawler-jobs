@@ -47,6 +47,7 @@ public class PageFetcherTests : IAsyncLifetime
     [InlineData("text/html")]
     [InlineData("text/html; charset=utf-8")]
     [InlineData("TEXT/HTML; charset=\"nonsense\"")]
+    [InlineData("text/html; charset=utf-7")]
     [InlineData("application/xhtml+xml")]
     public async Task Html_pages_are_downloaded(string contentType)
     {
@@ -148,6 +149,24 @@ public class PageFetcherTests : IAsyncLifetime
         Assert.Equal(FetchOutcome.Failed, result.Outcome);
         Assert.Contains(status.ToString(), result.Error);
         Assert.Equal(expectedRequests, _requestCount);
+    }
+
+    [Fact]
+    public async Task Cookies_are_not_kept_between_pages()
+    {
+        string? cookie = null;
+        Respond(context =>
+        {
+            cookie = context.Request.Headers.Cookie;
+            context.Response.Cookies.Append("visitor", "1");
+            return WriteAsync(context, "text/html", "page");
+        });
+
+        await FetchAsync();
+        await FetchAsync();
+
+        Assert.Equal(2, _requestCount);
+        Assert.Null(cookie);
     }
 
     [Fact]

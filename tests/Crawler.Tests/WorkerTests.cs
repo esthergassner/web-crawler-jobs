@@ -86,6 +86,20 @@ public class WorkerTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task Losing_the_connection_during_a_crawl_restarts_the_job()
+    {
+        var fetcher = new FetcherThatHangsOnce();
+        await using var worker = api.StartWorker(services => services.AddSingleton<IPageFetcher>(fetcher));
+        var jobId = await CreateJobAsync("https://example.com");
+        await fetcher.Hanging.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        await api.CloseAllRabbitMqConnectionsAsync();
+
+        var job = await WaitUntilFinishedAsync(jobId);
+        Assert.Equal("Completed", job.GetProperty("status").GetString());
+    }
+
+    [Fact]
     public async Task A_job_that_has_failed_too_often_is_marked_failed_and_its_message_is_dead_lettered()
     {
         var jobId = Guid.NewGuid();
@@ -157,6 +171,22 @@ public class WorkerTests(ApiFixture api) : IClassFixture<ApiFixture>
             return Interlocked.Increment(ref _calls) == 1
                 ? throw new InvalidOperationException("Something unexpected.")
                 : Task.FromResult(new FetchResult(FetchOutcome.Html));
+        }
+    }
+
+    /// <summary>The first download never ends by itself. Only stopping the crawl can end it.</summary>
+    private class FetcherThatHangsOnce : IPageFetcher
+    {
+        public TaskCompletionSource Hanging { get; } = new();
+
+        public async Task<FetchResult> FetchAsync(Uri url, CancellationToken cancellationToken)
+        {
+            if (Hanging.TrySetResult())
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            return new FetchResult(FetchOutcome.Html);
         }
     }
 

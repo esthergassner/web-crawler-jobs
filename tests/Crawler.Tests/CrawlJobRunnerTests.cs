@@ -116,14 +116,17 @@ public class CrawlJobRunnerTests(DatabaseFixture database) : IClassFixture<Datab
         _beforeFetch = _ => _requests.Count == 3 ? throw new InvalidOperationException("Stopped.") : Task.CompletedTask;
         await Assert.ThrowsAsync<InvalidOperationException>(() => RunAsync(jobId));
         Assert.Equal(2, await CountPagesAsync(jobId));
+        var startedAt = (await GetJobAsync(jobId)).StartedAt;
 
         _requests.Clear();
         _beforeFetch = _ => Task.CompletedTask;
         await RunAsync(jobId);
 
+        var job = await GetJobAsync(jobId);
         Assert.Equal([Home + "b"], _requests);
         Assert.Equal(3, await CountPagesAsync(jobId));
-        Assert.Equal(JobStatus.Completed, (await GetJobAsync(jobId)).Status);
+        Assert.Equal(JobStatus.Completed, job.Status);
+        Assert.Equal(startedAt, job.StartedAt);
     }
 
     [Fact]

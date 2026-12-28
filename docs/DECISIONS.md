@@ -14,6 +14,7 @@ One short entry per significant choice, added when it is made.
 - **Address typed without `http://` or `https://`:** rejected with a clear message. Guessing would fail on sites that support only one of them.
 - **Tree:** a page can be linked from many pages but appears once in the tree, under the page where it was first found. All the other links are still stored as edges.
 - **Page limit:** a worker setting (default 200), not part of the create request, because the assignment's request has only a URL and a depth.
+- **What the limit counts:** every address visited counts toward the 200, including failed pages and files that turn out not to be HTML, because each one costs a request.
 - **Failed pages:** one broken page does not fail the job. If the starting page can't be crawled, the job fails.
 - **Trailing slash:** `/about` and `/about/` are treated as different pages, because a server may treat them differently.
 - **Very long links:** links over 2,000 characters are ignored, because the database can't index text of unlimited length.

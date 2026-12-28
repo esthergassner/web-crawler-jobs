@@ -135,8 +135,9 @@ public sealed class PageFetcher : IPageFetcher, IDisposable
         {
             return string.IsNullOrEmpty(name) ? Encoding.UTF8 : Encoding.GetEncoding(name);
         }
-        catch (ArgumentException)
+        catch (Exception error) when (error is ArgumentException or NotSupportedException)
         {
+            // An unknown name gives the first exception. UTF-7, which .NET refuses as unsafe, gives the second.
             return Encoding.UTF8;
         }
     }

@@ -25,7 +25,7 @@ public class CrawlJobRunnerTests(DatabaseFixture database) : IClassFixture<Datab
     {
         var jobId = await AddJobAsync(JobStatus.Pending);
 
-        Assert.True(await RunAsync(jobId));
+        Assert.Equal(RunResult.Finished, await RunAsync(jobId));
 
         await using var db = database.CreateContext();
         var job = await db.Jobs.SingleAsync(j => j.Id == jobId);
@@ -35,6 +35,7 @@ public class CrawlJobRunnerTests(DatabaseFixture database) : IClassFixture<Datab
         Assert.NotNull(job.StartedAt);
         Assert.True(job.CompletedAt >= job.StartedAt);
         Assert.Null(job.FailureReason);
+        Assert.Equal(1, job.Attempts);
 
         Assert.Equal([Home, Home + "a", Home + "b"], pages.Select(p => p.Url));
         Assert.Equal([3, 2, 0], pages.Select(p => p.Edges.Count));
@@ -64,7 +65,7 @@ public class CrawlJobRunnerTests(DatabaseFixture database) : IClassFixture<Datab
     {
         var jobId = await AddJobAsync(status);
 
-        Assert.True(await RunAsync(jobId));
+        Assert.Equal(RunResult.Finished, await RunAsync(jobId));
 
         Assert.Equal(status, (await GetJobAsync(jobId)).Status);
         Assert.Equal(0, await CountPagesAsync(jobId));
@@ -73,7 +74,7 @@ public class CrawlJobRunnerTests(DatabaseFixture database) : IClassFixture<Datab
     [Fact]
     public async Task An_unknown_job_is_reported()
     {
-        Assert.False(await RunAsync(Guid.NewGuid()));
+        Assert.Equal(RunResult.UnknownJob, await RunAsync(Guid.NewGuid()));
     }
 
     [Fact]
@@ -130,6 +131,24 @@ public class CrawlJobRunnerTests(DatabaseFixture database) : IClassFixture<Datab
     }
 
     [Fact]
+    public async Task A_job_that_keeps_stopping_unexpectedly_is_given_up_after_5_attempts()
+    {
+        var jobId = await AddJobAsync(JobStatus.Pending);
+        _beforeFetch = _ => throw new InvalidOperationException("Something unexpected.");
+
+        for (var attempt = 1; attempt <= 5; attempt++)
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => RunAsync(jobId));
+            Assert.Equal(JobStatus.Running, (await GetJobAsync(jobId)).Status);
+        }
+
+        Assert.Equal(RunResult.TooManyAttempts, await RunAsync(jobId));
+        var job = await GetJobAsync(jobId);
+        Assert.Equal(JobStatus.Failed, job.Status);
+        Assert.Contains("5 times", job.FailureReason);
+    }
+
+    [Fact]
     public async Task A_crawl_that_takes_too_long_fails()
     {
         var jobId = await AddJobAsync(JobStatus.Pending);
@@ -166,7 +185,7 @@ public class CrawlJobRunnerTests(DatabaseFixture database) : IClassFixture<Datab
             : new FetchResult(FetchOutcome.Failed, Error: "Not found.");
     }
 
-    private async Task<bool> RunAsync(Guid jobId, CrawlSettings? settings = null, CancellationToken stopping = default)
+    private async Task<RunResult> RunAsync(Guid jobId, CrawlSettings? settings = null, CancellationToken stopping = default)
     {
         await using var db = database.CreateContext();
         var store = new CrawlStore(db);

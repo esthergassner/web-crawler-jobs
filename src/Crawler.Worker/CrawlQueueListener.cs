@@ -7,7 +7,10 @@ namespace Crawler.Worker;
 
 /// <summary>Waits for messages and runs the job named in each one.</summary>
 public class CrawlQueueListener(
-    RabbitMqConnection rabbitMq, IServiceScopeFactory scopes, ILogger<CrawlQueueListener> logger) : BackgroundService
+    RabbitMqConnection rabbitMq,
+    CrawlRequestPublisher publisher,
+    IServiceScopeFactory scopes,
+    ILogger<CrawlQueueListener> logger) : BackgroundService
 {
     private static readonly TimeSpan ReconnectDelay = TimeSpan.FromSeconds(5);
 
@@ -58,30 +61,57 @@ public class CrawlQueueListener(
     {
         try
         {
-            var message = Read(delivery.Body);
-            if (message is not null && await RunJobAsync(message.JobId, cancellationToken))
+            if (await TryProcessAsync(delivery, cancellationToken))
             {
                 await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, cancellationToken);
-                return;
             }
-
-            logger.LogError("Message {MessageId} is unreadable or names an unknown job", delivery.BasicProperties.MessageId);
+            else
+            {
+                // A rejected message goes to the dead-letter queue.
+                await channel.BasicRejectAsync(delivery.DeliveryTag, requeue: false, cancellationToken);
+            }
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
             // Stopping or disconnected. The message was not confirmed, so RabbitMQ will deliver it again.
-            return;
         }
         catch (Exception error)
         {
-            logger.LogError(error, "Message {MessageId} could not be processed", delivery.BasicProperties.MessageId);
+            // Even queuing a retry failed, so give the message back to the main queue.
+            logger.LogError(error, "Returned message {MessageId} to the queue", delivery.BasicProperties.MessageId);
+            await channel.BasicRejectAsync(delivery.DeliveryTag, requeue: true, cancellationToken);
         }
-
-        // A rejected message goes to the dead-letter queue.
-        await channel.BasicRejectAsync(delivery.DeliveryTag, requeue: false, cancellationToken);
     }
 
-    private async Task<bool> RunJobAsync(Guid jobId, CancellationToken cancellationToken)
+    /// <summary>Returns false if the message can never succeed.</summary>
+    private async Task<bool> TryProcessAsync(BasicDeliverEventArgs delivery, CancellationToken cancellationToken)
+    {
+        var message = Read(delivery.Body);
+        if (message is null)
+        {
+            logger.LogError("Message {MessageId} is unreadable", delivery.BasicProperties.MessageId);
+            return false;
+        }
+
+        try
+        {
+            var result = await RunJobAsync(message.JobId, cancellationToken);
+            if (result == RunResult.UnknownJob)
+            {
+                logger.LogError("Message {MessageId} names an unknown job, {JobId}", message.MessageId, message.JobId);
+            }
+
+            return result == RunResult.Finished;
+        }
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(error, "Job {JobId} stopped unexpectedly and will be tried again", message.JobId);
+            await publisher.PublishForRetryAsync(message);
+            return true;
+        }
+    }
+
+    private async Task<RunResult> RunJobAsync(Guid jobId, CancellationToken cancellationToken)
     {
         // Each job gets its own database context.
         await using var scope = scopes.CreateAsyncScope();

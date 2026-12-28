@@ -43,8 +43,8 @@ Our own-words checklist of the assignment. Tick an item only after seeing it wor
 ### Messaging
 
 - [x] R22. Delivering the same message twice creates no duplicate pages or edges
-- [ ] R23. Transient failures are retried
-- [ ] R24. Poison messages go to a dead-letter queue
+- [x] R23. Transient failures are retried
+- [x] R24. Poison messages go to a dead-letter queue
 
 ### React UI
 

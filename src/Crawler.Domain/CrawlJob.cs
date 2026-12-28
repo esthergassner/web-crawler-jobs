@@ -19,4 +19,7 @@ public class CrawlJob
     public DateTimeOffset? StartedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
     public string? FailureReason { get; set; }
+
+    /// <summary>How many times a worker has started this job.</summary>
+    public int Attempts { get; set; }
 }

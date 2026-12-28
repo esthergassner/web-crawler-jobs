@@ -2,6 +2,8 @@ using Crawler.Infrastructure.Database;
 using Crawler.Worker;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using RabbitMQ.Client;
 using Testcontainers.RabbitMq;
 
@@ -28,12 +30,13 @@ public class ApiFixture : IAsyncLifetime
     }
 
     /// <summary>Starts the real worker. Any type from its project tells the factory which program to run.</summary>
-    public WebApplicationFactory<CrawlSettings> StartWorker()
+    public WebApplicationFactory<CrawlSettings> StartWorker(Action<IServiceCollection>? replaceServices = null)
     {
         var worker = new WebApplicationFactory<CrawlSettings>().WithWebHostBuilder(builder =>
         {
             builder.UseSetting("ConnectionStrings:Database", _database.ConnectionString);
             builder.UseSetting("ConnectionStrings:RabbitMq", _rabbitMq.GetConnectionString());
+            builder.ConfigureTestServices(services => replaceServices?.Invoke(services));
         });
         _ = worker.Services; // Reading this starts the program.
         return worker;

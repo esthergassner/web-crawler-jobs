@@ -12,7 +12,12 @@ public class CrawlRequestPublisher(RabbitMqConnection rabbitMq)
         publisherConfirmationsEnabled: true,
         publisherConfirmationTrackingEnabled: true);
 
-    public async Task PublishAsync(CrawlRequested message)
+    public Task PublishAsync(CrawlRequested message) => SendAsync(CrawlQueues.Main, message);
+
+    /// <summary>Delivers the message to the workers again after a short wait.</summary>
+    public Task PublishForRetryAsync(CrawlRequested message) => SendAsync(CrawlQueues.Retry, message);
+
+    private async Task SendAsync(string queue, CrawlRequested message)
     {
         using var timeout = new CancellationTokenSource(Timeout);
 
@@ -29,7 +34,7 @@ public class CrawlRequestPublisher(RabbitMqConnection rabbitMq)
 
         await channel.BasicPublishAsync(
             exchange: "",
-            routingKey: CrawlQueues.Main,
+            routingKey: queue,
             mandatory: true,
             basicProperties: properties,
             body: JsonSerializer.SerializeToUtf8Bytes(message, CrawlRequested.JsonOptions),

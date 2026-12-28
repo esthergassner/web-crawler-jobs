@@ -113,3 +113,11 @@ One short entry per significant choice, added when it is made.
 - **Each worker is limited to 1 GB of memory:** a small page built to be hostile made the HTML parser use 4 GB. The limit protects the rest of the computer.
 - **Passwords come from a `.env` file that isn't committed.** The database can't be reached from outside Docker, and the other ports only from the same computer.
 - **Seen on a real site:** one test site redirects some `https` pages to `http`, so 2 of its 151 pages were crawled once under each. This follows from treating the two as separate pages.
+
+## Retrying a job
+
+- **Choice:** any unexpected failure is treated as temporary. The message waits 10 seconds in the retry queue, then the job runs again. After 5 attempts the job is marked Failed and its message goes to the dead-letter queue.
+- **Never retried:** messages that can't work, because they are unreadable or name an unknown job. They go straight to the dead-letter queue.
+- **Attempts are counted in the database, when a job starts:** a crash can't report itself, so counting failures afterwards would miss it. RabbitMQ's own delivery limit was the alternative, but the job would have stayed Running.
+- **When the database is down,** attempts can't be counted, so the message keeps being retried until it is back. Tested with a one-minute outage during a crawl.
+- **Trade-offs:** restarting the workers or RabbitMQ during a crawl also uses up an attempt.

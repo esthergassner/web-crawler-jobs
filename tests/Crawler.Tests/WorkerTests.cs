@@ -1,10 +1,13 @@
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using Crawler.Domain;
 using Crawler.Infrastructure.Messaging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
 
@@ -48,6 +51,52 @@ public class WorkerTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task A_job_that_stops_unexpectedly_is_retried()
+    {
+        var fetcher = new FetcherThatThrowsOnce();
+        await using var worker = api.StartWorker(services => services.AddSingleton<IPageFetcher>(fetcher));
+
+        // The retry comes after 10 seconds.
+        var jobId = await CreateJobAsync("https://example.com");
+        var job = await WaitUntilFinishedAsync(jobId);
+
+        Assert.Equal("Completed", job.GetProperty("status").GetString());
+        await using var db = api.CreateContext();
+        Assert.Equal(2, (await db.Jobs.SingleAsync(j => j.Id == jobId)).Attempts);
+    }
+
+    [Fact]
+    public async Task A_job_that_has_failed_too_often_is_marked_failed_and_its_message_is_dead_lettered()
+    {
+        var jobId = Guid.NewGuid();
+        await using (var db = api.CreateContext())
+        {
+            db.Jobs.Add(new CrawlJob
+            {
+                Id = jobId,
+                Url = "https://example.com/",
+                Status = JobStatus.Running,
+                Attempts = 5,
+                CreatedAt = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        await using var worker = api.StartWorker();
+        await using var connection = await api.ConnectToRabbitMqAsync();
+        await using var channel = await connection.CreateChannelAsync();
+        await CrawlQueues.DeclareAsync(channel, CancellationToken.None);
+        await channel.BasicPublishAsync(
+            "", CrawlQueues.Main, Encoding.UTF8.GetBytes($$"""{ "jobId": "{{jobId}}" }"""));
+
+        var dead = await WaitForAsync(() => channel.BasicGetAsync(CrawlQueues.Dead, autoAck: true));
+        var job = await WaitUntilFinishedAsync(jobId);
+
+        Assert.Contains(jobId.ToString(), Encoding.UTF8.GetString(dead.Body.Span));
+        Assert.Equal("Failed", job.GetProperty("status").GetString());
+    }
+
+    [Fact]
     public async Task A_bad_message_does_not_stop_the_next_job()
     {
         await using var site = await StartSiteAsync();
@@ -77,6 +126,18 @@ public class WorkerTests(ApiFixture api) : IClassFixture<ApiFixture>
         // Creating a job also creates the queue again.
         var job = await WaitUntilFinishedAsync(await CreateJobAsync(site.Urls.Single()));
         Assert.Equal("Completed", job.GetProperty("status").GetString());
+    }
+
+    private class FetcherThatThrowsOnce : IPageFetcher
+    {
+        private int _calls;
+
+        public Task<FetchResult> FetchAsync(Uri url, CancellationToken cancellationToken)
+        {
+            return Interlocked.Increment(ref _calls) == 1
+                ? throw new InvalidOperationException("Something unexpected.")
+                : Task.FromResult(new FetchResult(FetchOutcome.Html));
+        }
     }
 
     private static async Task<WebApplication> StartSiteAsync()

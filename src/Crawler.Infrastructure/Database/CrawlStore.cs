@@ -13,7 +13,7 @@ public class CrawlStore(CrawlerDbContext db) : ICrawlStore
     }
 
     /// <summary>
-    /// Marks a job as Running. Returns false if it has already finished or been canceled.
+    /// Marks a job as Running and counts the attempt. Returns false if it has already finished or been canceled.
     /// A job that is already Running may start again, because the worker may have crashed during it.
     /// </summary>
     public async Task<bool> TryStartJobAsync(Guid jobId, CancellationToken cancellationToken)
@@ -22,6 +22,7 @@ public class CrawlStore(CrawlerDbContext db) : ICrawlStore
             .Where(job => job.Id == jobId && (job.Status == JobStatus.Pending || job.Status == JobStatus.Running))
             .ExecuteUpdateAsync(job => job
                 .SetProperty(j => j.Status, JobStatus.Running)
+                .SetProperty(j => j.Attempts, j => j.Attempts + 1)
                 .SetProperty(j => j.StartedAt, j => j.StartedAt ?? DateTimeOffset.UtcNow), cancellationToken);
         return updatedRows == 1;
     }

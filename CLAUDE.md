@@ -1,6 +1,8 @@
 # Technical assessment
 
-A timed software exercise: 4.5 hours from receiving the PDF to submitting. The assignment PDF is the source of truth. If anything here conflicts with it, the PDF wins.
+A timed software exercise: the submission must be received within 4.5 hours of the assessment being sent. Count from the time on their email, and aim to submit 15 minutes early. The assignment PDF is the source of truth. If anything here conflicts with it, the PDF wins.
+
+AI-assisted development is encouraged by the company's preparation guide. Follow any further rules in the PDF.
 
 ## Before writing code
 
@@ -40,3 +42,6 @@ A timed software exercise: 4.5 hours from receiving the PDF to submitting. The a
 - Check every line of `docs/REQUIREMENTS.md`.
 - List anything unfinished under Known gaps in the README.
 - Walk me through the code so I can explain it.
+- Submit a GitHub repository or a ZIP of the project folder, plus anything else the PDF asks for.
+- GitHub: push everything and confirm the reviewers can open the repo. If it's private, they need to be invited.
+- ZIP: create it with `git archive` so it contains only committed files, then extract it and check that it runs.

@@ -9,11 +9,11 @@ Our own-words checklist of the assignment. Tick an item only after seeing it wor
 
 ### Services
 
-- [ ] R1. Crawl API and Crawl Worker run as separate processes
+- [x] R1. Crawl API and Crawl Worker run as separate processes
 - [x] R2. The API creates jobs and serves status, results and history
-- [ ] R3. The worker fetches pages, extracts links, calculates metrics and updates job progress and state
-- [ ] R4. The two communicate through RabbitMQ or Kafka
-- [ ] R5. Jobs, pages and edges (parent to child) are stored in a SQL database
+- [x] R3. The worker fetches pages, extracts links, calculates metrics and updates job progress and state
+- [x] R4. The two communicate through RabbitMQ or Kafka
+- [x] R5. Jobs, pages and edges (parent to child) are stored in a SQL database
 
 ### Job lifecycle and API
 
@@ -26,23 +26,23 @@ Our own-words checklist of the assignment. Tick an item only after seeing it wor
 
 ### Crawling
 
-- [ ] R12. Only HTML pages are crawled
-- [ ] R13. Each page records its absolute URL, outgoing links and Domain Link Ratio
-- [ ] R14. Relative links are resolved
-- [ ] R15. Fragments are ignored when normalizing URLs
-- [ ] R16. A normalized URL is processed only once per job
-- [ ] R17. There is a page limit per job, with a sensible default
-- [ ] R18. HTTP requests have timeouts and retries
+- [x] R12. Only HTML pages are crawled
+- [x] R13. Each page records its absolute URL, outgoing links and Domain Link Ratio
+- [x] R14. Relative links are resolved
+- [x] R15. Fragments are ignored when normalizing URLs
+- [x] R16. A normalized URL is processed only once per job
+- [x] R17. There is a page limit per job, with a sensible default
+- [x] R18. HTTP requests have timeouts and retries
 
 ### Domain Link Ratio
 
-- [ ] R19. Ratio = links staying on the starting URL's host / all outgoing links (we also accept the `www` form of the host, see DECISIONS.md)
-- [ ] R20. `mailto:`, `tel:` and other non-HTTP(S) links are not counted
-- [ ] R21. A page with no outgoing links has a ratio of 0
+- [x] R19. Ratio = links staying on the starting URL's host / all outgoing links (we also accept the `www` form of the host, see DECISIONS.md)
+- [x] R20. `mailto:`, `tel:` and other non-HTTP(S) links are not counted
+- [x] R21. A page with no outgoing links has a ratio of 0
 
 ### Messaging
 
-- [ ] R22. Delivering the same message twice creates no duplicate pages or edges
+- [x] R22. Delivering the same message twice creates no duplicate pages or edges
 - [ ] R23. Transient failures are retried
 - [ ] R24. Poison messages go to a dead-letter queue
 
@@ -73,9 +73,9 @@ Our own-words checklist of the assignment. Tick an item only after seeing it wor
 
 ## Technical constraints (languages, frameworks, tools)
 
-- [ ] T1. .NET 8 and ASP.NET Core REST API
+- [x] T1. .NET 8 and ASP.NET Core REST API
 - [ ] T2. React
-- [ ] T3. RabbitMQ or Kafka
+- [x] T3. RabbitMQ or Kafka
 - [ ] T4. Any SQL database, with thought given to performance
 
 ## Optional / bonus

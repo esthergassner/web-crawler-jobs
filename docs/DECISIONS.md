@@ -98,3 +98,10 @@ One short entry per significant choice, added when it is made.
 - **Why:** otherwise the last save wins. In a test, a canceled job turned into Completed when the worker finished a moment later.
 - **Running jobs may start again:** the previous worker may have crashed. Two workers can therefore run the same job at once, which is wasteful but harmless, because the database refuses duplicates.
 - **Time limit:** a crawl fails after 20 minutes. RabbitMQ gives up on an unconfirmed message after 30, so ours must be shorter.
+
+## Listening to the queue
+
+- **Choice:** a worker takes one message at a time and confirms it only after the job has finished.
+- **Why:** if the worker or RabbitMQ stops during a crawl, the message is delivered again and the job finishes. Tested by killing the worker and by restarting RabbitMQ during a crawl.
+- **Losing the connection stops the crawl:** RabbitMQ will deliver the message again, so carrying on would do the work twice.
+- **Trade-offs:** one worker runs one job at a time, so other jobs wait. Starting more workers fixes that without a code change.

@@ -51,3 +51,12 @@ One short entry per significant choice, added when it is made.
 - **Choice:** a leading `www.` is ignored when deciding whether a link is internal. Other subdomains are external.
 - **Why:** many sites redirect between the two. Comparing hosts exactly could end the crawl after one page.
 - **Trade-offs:** a small departure from the assignment, which defines the starting domain as the host of the URL.
+
+## Database tables
+
+- **Choice:** three tables. Jobs; Pages (one row per visited address); Edges (one row per link on a page). Each page points to the page where it was first found, and that forms the tree.
+- **Why:** the tree can be read with one query on Pages, without touching the much larger Edges table. Edges still keep every parent-to-child link.
+- **Duplicates:** the database blocks them with a unique index on job + address, and a key on page + link address. This holds even if two workers process the same message at once.
+- **Link counts and ratio are stored on the page** rather than recalculated from Edges on every read. They can't go out of date, because a page is written once.
+- **Trade-offs:** an edge stores its target as an address, not a page id, because many targets are never visited. This repeats text and takes more space.
+- **Would change if:** jobs became much larger. Storing each address once and referring to it by id would save space.

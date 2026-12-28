@@ -10,19 +10,19 @@ Our own-words checklist of the assignment. Tick an item only after seeing it wor
 ### Services
 
 - [ ] R1. Crawl API and Crawl Worker run as separate processes
-- [ ] R2. The API creates jobs and serves status, results and history
+- [x] R2. The API creates jobs and serves status, results and history
 - [ ] R3. The worker fetches pages, extracts links, calculates metrics and updates job progress and state
 - [ ] R4. The two communicate through RabbitMQ or Kafka
 - [ ] R5. Jobs, pages and edges (parent to child) are stored in a SQL database
 
 ### Job lifecycle and API
 
-- [ ] R6. A job has a GUID id, input URL, status, created/started/completed times and an optional failure reason
+- [x] R6. A job has a GUID id, input URL, status, created/started/completed times and an optional failure reason
 - [ ] R7. Statuses: Pending, Running, Completed, Failed, Canceled
-- [ ] R8. Create a job from `{ url, maxDepth? }`, returning `{ jobId }`; depth defaults to 2
-- [ ] R9. Read a job's status and summary
-- [ ] R10. Read the result as a tree
-- [ ] R11. List jobs in pages, newest first
+- [x] R8. Create a job from `{ url, maxDepth? }`, returning `{ jobId }`; depth defaults to 2
+- [x] R9. Read a job's status and summary
+- [x] R10. Read the result as a tree
+- [x] R11. List jobs in pages, newest first
 
 ### Crawling
 

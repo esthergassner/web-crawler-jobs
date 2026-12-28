@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Crawler.Infrastructure;
+namespace Crawler.Infrastructure.Database;
 
 public static class DatabaseSetup
 {

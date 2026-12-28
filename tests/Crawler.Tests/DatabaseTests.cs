@@ -1,5 +1,5 @@
 using Crawler.Domain;
-using Crawler.Infrastructure;
+using Crawler.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 

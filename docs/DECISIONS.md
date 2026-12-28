@@ -61,3 +61,16 @@ One short entry per significant choice, added when it is made.
 - **Link counts and ratio are stored on the page** rather than recalculated from Edges on every read. They can't go out of date, because a page is written once.
 - **Trade-offs:** an edge stores its target as an address, not a page id, because many targets are never visited. This repeats text and takes more space.
 - **Would change if:** jobs became much larger. Storing each address once and referring to it by id would save space.
+
+## Saving a job and queuing its message
+
+- **Choice:** the API saves the job, then publishes the message and waits for RabbitMQ to confirm it. If that fails, the job is marked Failed and the user gets a 503 with a clear message.
+- **Why:** the user always learns that the crawl didn't start, with very little code.
+- **Alternatives considered:** an outbox table, where the message is saved in the same transaction as the job and sent later by a background task.
+- **Trade-offs:** if the API crashes between the two steps, the job stays Pending and never runs.
+- **Would change if:** losing a job was unacceptable. The outbox is an optional step at the end.
+
+## API limits
+
+- **Choice:** depth can be 0 to 5, and history returns at most 100 jobs per page.
+- **Why:** the assignment sets no upper limits, and without them one request could ask for a huge amount of work.

@@ -1,0 +1,51 @@
+using Crawler.Infrastructure.Database;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using RabbitMQ.Client;
+using Testcontainers.RabbitMq;
+
+namespace Crawler.Tests;
+
+/// <summary>Runs the real API against a real PostgreSQL and RabbitMQ in Docker.</summary>
+public class ApiFixture : IAsyncLifetime
+{
+    private readonly DatabaseFixture _database = new();
+    private readonly RabbitMqContainer _rabbitMq = new RabbitMqBuilder("rabbitmq:4-management").Build();
+    private WebApplicationFactory<Program>? _api;
+
+    public HttpClient Client { get; private set; } = null!;
+
+    public CrawlerDbContext CreateContext() => _database.CreateContext();
+
+    public WebApplicationFactory<Program> StartApi(string rabbitMqAddress)
+    {
+        return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ConnectionStrings:Database", _database.ConnectionString);
+            builder.UseSetting("ConnectionStrings:RabbitMq", rabbitMqAddress);
+        });
+    }
+
+    public Task<IConnection> ConnectToRabbitMqAsync()
+    {
+        return new ConnectionFactory { Uri = new Uri(_rabbitMq.GetConnectionString()) }.CreateConnectionAsync();
+    }
+
+    public async Task InitializeAsync()
+    {
+        await Task.WhenAll(_database.InitializeAsync(), _rabbitMq.StartAsync());
+        _api = StartApi(_rabbitMq.GetConnectionString());
+        Client = _api.CreateClient();
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_api is not null)
+        {
+            await _api.DisposeAsync();
+        }
+
+        await _rabbitMq.DisposeAsync();
+        await _database.DisposeAsync();
+    }
+}

@@ -1,7 +1,7 @@
 using Crawler.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace Crawler.Infrastructure;
+namespace Crawler.Infrastructure.Database;
 
 public class CrawlerDbContext(DbContextOptions<CrawlerDbContext> options) : DbContext(options)
 {

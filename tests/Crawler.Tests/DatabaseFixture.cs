@@ -1,4 +1,4 @@
-using Crawler.Infrastructure;
+using Crawler.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.PostgreSql;
 
@@ -9,10 +9,12 @@ public class DatabaseFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17").Build();
 
+    public string ConnectionString => _container.GetConnectionString();
+
     public CrawlerDbContext CreateContext()
     {
         var options = new DbContextOptionsBuilder<CrawlerDbContext>()
-            .UseNpgsql(_container.GetConnectionString())
+            .UseNpgsql(ConnectionString)
             .Options;
         return new CrawlerDbContext(options);
     }

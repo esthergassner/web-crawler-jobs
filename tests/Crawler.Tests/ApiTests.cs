@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Crawler.Domain;
+using Crawler.Infrastructure.Database;
 using Crawler.Infrastructure.Messaging;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,7 +28,7 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(2, job.GetProperty("maxDepth").GetInt32());
         Assert.Equal("Pending", job.GetProperty("status").GetString());
 
-        Assert.Contains(jobId, await ReadQueuedJobIdsAsync());
+        await AssertIsQueuedAsync(jobId);
     }
 
     [Theory]
@@ -68,19 +69,30 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task A_job_that_cannot_be_queued_is_marked_failed()
+    public async Task A_job_created_while_rabbitmq_is_down_is_queued_later()
     {
-        var url = $"https://example.com/{Guid.NewGuid()}";
+        // The new job's message stays in the database, and the API that can reach RabbitMQ sends it.
         await using var apiWithoutRabbitMq = api.StartApi("amqp://guest:guest@localhost:1");
 
-        var response = await apiWithoutRabbitMq.CreateClient().PostAsJsonAsync("/api/jobs", new { url });
+        var response = await apiWithoutRabbitMq.CreateClient().PostAsJsonAsync("/api/jobs", new { url = Home });
 
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        await AssertIsQueuedAsync((await ReadAsync(response)).GetProperty("jobId").GetGuid());
+    }
+
+    [Fact]
+    public async Task A_message_left_behind_by_a_crash_is_sent_and_then_removed()
+    {
+        var jobId = await AddJobAsync(DateTimeOffset.UtcNow);
         await using var db = api.CreateContext();
-        var job = await db.Jobs.SingleAsync(j => j.Url == url);
-        Assert.Equal(JobStatus.Failed, job.Status);
-        Assert.NotNull(job.FailureReason);
-        Assert.NotNull(job.CompletedAt);
+        db.OutboxMessages.Add(new OutboxMessage { MessageId = Guid.NewGuid(), JobId = jobId, CreatedAt = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync();
+
+        await AssertIsQueuedAsync(jobId);
+
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        Assert.DoesNotContain(jobId, await ReadQueuedJobIdsAsync());
+        Assert.False(await db.OutboxMessages.AnyAsync(message => message.JobId == jobId));
     }
 
     [Fact]
@@ -285,10 +297,23 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         return list.GetProperty("items").EnumerateArray().Select(j => j.GetProperty("jobId").GetGuid()).ToArray();
     }
 
+    private async Task AssertIsQueuedAsync(Guid jobId)
+    {
+        var queued = new List<Guid>();
+        for (var attempt = 0; attempt < 50 && !queued.Contains(jobId); attempt++)
+        {
+            await Task.Delay(100);
+            queued.AddRange(await ReadQueuedJobIdsAsync());
+        }
+
+        Assert.Single(queued, jobId);
+    }
+
     private async Task<List<Guid>> ReadQueuedJobIdsAsync()
     {
         await using var connection = await api.ConnectToRabbitMqAsync();
         await using var channel = await connection.CreateChannelAsync();
+        await CrawlQueues.DeclareAsync(channel, CancellationToken.None);
         var jobIds = new List<Guid>();
         while (await channel.BasicGetAsync(CrawlQueues.Main, autoAck: true) is { } message)
         {

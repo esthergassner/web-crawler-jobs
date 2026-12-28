@@ -10,6 +10,7 @@ builder.Services.AddCrawlerDatabase(builder.Configuration);
 builder.Services.AddCrawlerMessaging(builder.Configuration);
 builder.Services.AddScoped<JobService>();
 builder.Services.AddScoped<JobEventStream>();
+builder.Services.AddHostedService<OutboxSender>();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database", timeout: TimeSpan.FromSeconds(5))

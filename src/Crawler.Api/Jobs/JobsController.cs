@@ -11,7 +11,7 @@ public class JobsController(JobService jobs, JobEventStream eventStream) : Contr
     private const int DefaultMaxDepth = 2;
 
     [HttpPost]
-    public async Task<ActionResult<CreateJobResponse>> Create(CreateJobRequest request)
+    public async Task<ActionResult<CreateJobResponse>> Create(CreateJobRequest request, CancellationToken cancellationToken)
     {
         var url = UrlRules.Normalize(request.Url ?? "");
         if (url is null)
@@ -22,15 +22,8 @@ public class JobsController(JobService jobs, JobEventStream eventStream) : Contr
             return ValidationProblem();
         }
 
-        var jobId = await jobs.CreateAsync(url, request.MaxDepth ?? DefaultMaxDepth);
-        if (jobId is null)
-        {
-            return Problem(
-                "The crawl could not be started right now. Please try again shortly.",
-                statusCode: StatusCodes.Status503ServiceUnavailable);
-        }
-
-        return AcceptedAtAction(nameof(Get), new { jobId }, new CreateJobResponse(jobId.Value));
+        var jobId = await jobs.CreateAsync(url, request.MaxDepth ?? DefaultMaxDepth, cancellationToken);
+        return AcceptedAtAction(nameof(Get), new { jobId }, new CreateJobResponse(jobId));
     }
 
     [HttpGet("{jobId:guid}")]
